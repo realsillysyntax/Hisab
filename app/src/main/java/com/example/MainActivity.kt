@@ -2,17 +2,20 @@ package com.example
 
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,15 +40,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Insights
-import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Insights
-import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -89,6 +92,7 @@ import com.example.i18n.AppLanguage
 import com.example.ui.HisabViewModel
 import com.example.ui.components.HisabSkeletonCard
 import com.example.ui.components.HisabText
+import com.example.ui.components.rememberPressScale
 import com.example.ui.onboarding.OnboardingScreen
 import com.example.ui.screens.AccountsScreen
 import com.example.ui.screens.HomeDashboardScreen
@@ -110,6 +114,8 @@ import com.example.ui.theme.ThemeMode
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 internal enum class HisabTab(
     val route: String,
@@ -117,7 +123,7 @@ internal enum class HisabTab(
     val iconUnselected: ImageVector,
 ) {
     HOME("home", Icons.Filled.Home, Icons.Outlined.Home),
-    LEDGER("ledger", Icons.Filled.ReceiptLong, Icons.Outlined.ReceiptLong),
+    LEDGER("ledger", Icons.AutoMirrored.Filled.ReceiptLong, Icons.AutoMirrored.Outlined.ReceiptLong),
     INSIGHTS("insights", Icons.Filled.Insights, Icons.Outlined.Insights),
     MORE("more", Icons.Filled.GridView, Icons.Outlined.GridView),
 }
@@ -131,7 +137,15 @@ private enum class MoreSubRoute {
     SETTINGS,
 }
 
-class MainActivity : ComponentActivity() {
+private enum class RootStage {
+    SPLASH,
+    LOADING,
+    ONBOARDING,
+    LOCKED,
+    MAIN,
+}
+
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -231,45 +245,65 @@ private fun HisabRoot(
         themeMode = state.prefs.themeMode,
         accentPreset = state.prefs.accentPreset,
         isBangla = state.prefs.language == AppLanguage.BN,
+        userReducedMotion = state.prefs.reducedMotion,
     ) {
-        when {
-            showSplash -> {
-                BrandedSplashScreen(onFinished = { showSplash = false })
-            }
-            !state.ready -> {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.background)
-                        .statusBarsPadding()
-                        .padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    HisabSkeletonCard()
-                    HisabSkeletonCard()
-                    HisabSkeletonCard()
+        val reduced = LocalReducedMotion.current
+        val rootStage = when {
+            showSplash -> RootStage.SPLASH
+            !state.ready -> RootStage.LOADING
+            !state.prefs.onboardingCompleted && state.currentUser == null -> RootStage.ONBOARDING
+            !state.isPinUnlocked -> RootStage.LOCKED
+            else -> RootStage.MAIN
+        }
+
+        AnimatedContent(
+            targetState = rootStage,
+            transitionSpec = { HisabMotion.tabCrossfade(reduced) },
+            label = "root_stage_transition",
+        ) { stage ->
+            when (stage) {
+                RootStage.SPLASH -> {
+                    BrandedSplashScreen(
+                        appReady = state.ready,
+                        onFinished = { showSplash = false },
+                    )
                 }
-            }
-            !state.prefs.onboardingCompleted && state.currentUser == null -> {
-                OnboardingScreen(
-                    prefs = state.prefs,
-                    strings = state.strings,
-                    onLanguageChange = vm::setLanguage,
-                    onCurrencyChange = vm::setCurrency,
-                    onThemeChange = vm::setThemeMode,
-                    onGoogleSignedIn = vm::onAuthStateChanged,
-                    onFinish = { guest, startAcc -> vm.completeOnboarding(guest, startAcc) },
-                )
-            }
-            !state.isPinUnlocked -> {
-                PinLockScreen(
-                    strings = state.strings,
-                    onUnlockAttempt = vm::attemptUnlockPin,
-                )
-            }
-            else -> {
-                val s = state.strings
-                val reduced = LocalReducedMotion.current
+                RootStage.LOADING -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background)
+                            .statusBarsPadding()
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        HisabSkeletonCard()
+                        HisabSkeletonCard()
+                        HisabSkeletonCard()
+                    }
+                }
+                RootStage.ONBOARDING -> {
+                    OnboardingScreen(
+                        prefs = state.prefs,
+                        strings = state.strings,
+                        onLanguageChange = vm::setLanguage,
+                        onCurrencyChange = vm::setCurrency,
+                        onThemeChange = vm::setThemeMode,
+                        onGoogleSignedIn = vm::onAuthStateChanged,
+                        onFinish = { guest, startAcc -> vm.completeOnboarding(guest, startAcc) },
+                    )
+                }
+                RootStage.LOCKED -> {
+                    PinLockScreen(
+                        strings = state.strings,
+                        hasPinLock = state.prefs.hasPinLock,
+                        biometricEnabled = state.prefs.biometricLockEnabled,
+                        onUnlockAttempt = vm::attemptUnlockPin,
+                        onBiometricSuccess = vm::unlockWithBiometric,
+                    )
+                }
+                RootStage.MAIN -> {
+                    val s = state.strings
                 val tabLabels = mapOf(
                     HisabTab.HOME to s.navHome,
                     HisabTab.LEDGER to s.navLedger,
@@ -314,6 +348,9 @@ private fun HisabRoot(
                         },
                         floatingActionButton = {
                             if (useRail && !isSubRoute) {
+                                val (railFabInteraction, railFabScale) = rememberPressScale(
+                                    targetScale = HisabMotion.PRESS_SCALE_FAB,
+                                )
                                 FloatingActionButton(
                                     onClick = {
                                         editingTx = null
@@ -322,10 +359,13 @@ private fun HisabRoot(
                                         quickReceipt = false
                                         showTxSheet = true
                                     },
+                                    interactionSource = railFabInteraction,
                                     shape = CircleShape,
                                     containerColor = MaterialTheme.colorScheme.primary,
                                     contentColor = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.testTag("fab_quick_add"),
+                                    modifier = Modifier
+                                        .scale(railFabScale)
+                                        .testTag("fab_quick_add"),
                                 ) {
                                     Icon(Icons.Outlined.Add, contentDescription = s.newTransaction)
                                 }
@@ -368,8 +408,25 @@ private fun HisabRoot(
                                 AnimatedContent(
                                     targetState = if (isSubRoute) moreSubRoute else currentTab,
                                     transitionSpec = {
-                                        val dur = if (reduced) 0 else HisabMotion.STANDARD_MS
-                                        fadeIn(tween(dur)) togetherWith fadeOut(tween(dur / 2))
+                                        if (reduced) {
+                                            fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                                        } else {
+                                            val enteringSub = targetState is MoreSubRoute && initialState !is MoreSubRoute
+                                            val leavingSub = targetState !is MoreSubRoute && initialState is MoreSubRoute
+                                            when {
+                                                enteringSub -> {
+                                                    (slideInHorizontally(HisabMotion.enterTween(HisabMotion.NAV_MS, reduced = false)) { it / 8 } +
+                                                        fadeIn(HisabMotion.enterTween(HisabMotion.NAV_MS, reduced = false))) togetherWith
+                                                        fadeOut(HisabMotion.exitTween(HisabMotion.FAST_MS, reduced = false))
+                                                }
+                                                leavingSub -> {
+                                                    fadeIn(HisabMotion.enterTween(HisabMotion.NAV_MS, reduced = false)) togetherWith
+                                                        (slideOutHorizontally(HisabMotion.exitTween(HisabMotion.FAST_MS, reduced = false)) { it / 8 } +
+                                                            fadeOut(HisabMotion.exitTween(HisabMotion.FAST_MS, reduced = false)))
+                                                }
+                                                else -> HisabMotion.tabCrossfade(reduced = false)
+                                            }
+                                        }
                                     },
                                     label = "main_nav_content",
                                 ) { target ->
@@ -383,6 +440,7 @@ private fun HisabRoot(
                                             onAccentChange = vm::setAccentPreset,
                                             onBanglaDigitsChange = vm::setBanglaDigits,
                                             onPrivacyModeChange = vm::setPrivacyMode,
+                                            onBiometricLockChange = vm::setBiometricLock,
                                             onSetPin = vm::setPinLock,
                                             onRemovePin = vm::removePinLock,
                                             onSaveAccount = vm::saveAccount,
@@ -521,9 +579,17 @@ private fun HisabRoot(
                         onDismiss = { showTxSheet = false },
                         onSave = { tx ->
                             vm.saveTransaction(tx)
-                            showTxSheet = false
+                            if (reduced) {
+                                showTxSheet = false
+                            } else {
+                                scope.launch {
+                                    delay(240L)
+                                    showTxSheet = false
+                                }
+                            }
                         },
                     )
+                }
                 }
             }
         }
@@ -584,14 +650,17 @@ internal fun HisabBottomBar(
                         .height(64.dp),
                     contentAlignment = Alignment.Center,
                 ) {
+                    val (fabInteraction, fabScale) = rememberPressScale(targetScale = HisabMotion.PRESS_SCALE_FAB)
                     Surface(
                         onClick = onAddClick,
+                        interactionSource = fabInteraction,
                         shape = CircleShape,
                         color = extra.primary,
                         shadowElevation = 4.dp,
                         border = BorderStroke(2.dp, extra.surface),
                         modifier = Modifier
                             .size(50.dp)
+                            .scale(fabScale)
                             .testTag("fab_quick_add"),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -634,18 +703,29 @@ private fun BottomBarItem(
 ) {
     val extra = LocalHisabExtraColors.current
     val reduced = LocalReducedMotion.current
-    val scale by animateFloatAsState(
+    val (interaction, pressScale) = rememberPressScale(targetScale = HisabMotion.PRESS_SCALE_CARD)
+    val selectScale by animateFloatAsState(
         targetValue = if (selected && !reduced) 1.05f else 1f,
-        animationSpec = tween(HisabMotion.MICRO_MS),
+        animationSpec = HisabMotion.fastTween(reduced),
         label = "nav_scale",
     )
-    val tint = if (selected) extra.primary else extra.textSecondary
+    val pillBg by animateColorAsState(
+        targetValue = if (selected) extra.primarySoft else Color.Transparent,
+        animationSpec = HisabMotion.smallStateTween(reduced),
+        label = "nav_pill_bg",
+    )
+    val tint by animateColorAsState(
+        targetValue = if (selected) extra.primary else extra.textSecondary,
+        animationSpec = HisabMotion.smallStateTween(reduced),
+        label = "nav_tint",
+    )
 
     Column(
         modifier = modifier
             .defaultMinSize(minHeight = 56.dp)
+            .scale(pressScale)
             .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(vertical = 4.dp, horizontal = 2.dp)
             .testTag("nav_${tab.route}"),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -655,9 +735,9 @@ private fun BottomBarItem(
             modifier = Modifier
                 .width(46.dp)
                 .height(28.dp)
+                .scale(selectScale)
                 .clip(RoundedCornerShape(14.dp))
-                .background(if (selected) extra.primarySoft else Color.Transparent)
-                .scale(scale),
+                .background(pillBg),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

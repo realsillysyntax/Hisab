@@ -1,7 +1,19 @@
 package com.example.ui.theme
 
 import android.provider.Settings
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.TweenSpec
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
@@ -16,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 
 enum class AccentPreset(val key: String) {
@@ -46,11 +59,81 @@ object HisabSpacing {
     val sectionGap = 20.dp
 }
 
+/**
+ * Centralized fintech motion design system for Hisab-হিসাব.
+ * Calibrated durations, natural easing curves, and restrained springs.
+ */
 object HisabMotion {
-    const val MICRO_MS = 140
-    const val STANDARD_MS = 220
-    const val EMPHASIZED_MS = 320
+    // Core duration tiers
+    const val FAST_MS = 130
+    const val SMALL_STATE_MS = 180
+    const val NAV_MS = 210
+    const val ENTRANCE_MS = 300
+    const val SHEET_MS = 320
+    const val CHART_MS = 600
+
+    // Compatibility aliases
+    const val MICRO_MS = FAST_MS
+    const val STANDARD_MS = NAV_MS
+    const val EMPHASIZED_MS = ENTRANCE_MS
+
+    // Subtle press scale factors (natural tactile response without bounce)
+    const val PRESS_SCALE_BUTTON = 0.97f
+    const val PRESS_SCALE_CARD = 0.985f
+    const val PRESS_SCALE_FAB = 0.92f
+
+    // Easing curves
+    val EnterEasing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f)
+    val ExitEasing = CubicBezierEasing(0.3f, 0.0f, 0.8f, 0.15f)
     val StandardEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+    val ChartEasing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
+
+    // Restrained spring specs
+    val SubtleSpring: SpringSpec<Float> = spring(dampingRatio = 0.85f, stiffness = 450f)
+    val StateSpring: SpringSpec<Float> = spring(dampingRatio = 0.88f, stiffness = 360f)
+
+    fun duration(ms: Int, reduced: Boolean): Int = if (reduced) 0 else ms
+
+    fun <T> fastTween(reduced: Boolean): TweenSpec<T> =
+        tween(durationMillis = duration(FAST_MS, reduced), easing = StandardEasing)
+
+    fun <T> smallStateTween(reduced: Boolean): TweenSpec<T> =
+        tween(durationMillis = duration(SMALL_STATE_MS, reduced), easing = StandardEasing)
+
+    fun <T> navTween(reduced: Boolean): TweenSpec<T> =
+        tween(durationMillis = duration(NAV_MS, reduced), easing = StandardEasing)
+
+    fun <T> enterTween(ms: Int = ENTRANCE_MS, reduced: Boolean): TweenSpec<T> =
+        tween(durationMillis = duration(ms, reduced), easing = EnterEasing)
+
+    fun <T> exitTween(ms: Int = FAST_MS, reduced: Boolean): TweenSpec<T> =
+        tween(durationMillis = duration(ms, reduced), easing = ExitEasing)
+
+    fun <T> chartTween(reduced: Boolean): TweenSpec<T> =
+        tween(durationMillis = duration(CHART_MS, reduced), easing = ChartEasing)
+
+    fun expandableEnter(reduced: Boolean): EnterTransition =
+        if (reduced) EnterTransition.None
+        else fadeIn(enterTween(SMALL_STATE_MS, reduced = false)) +
+            expandVertically(tween(durationMillis = SMALL_STATE_MS, easing = EnterEasing)) { it / 4 }
+
+    fun expandableExit(reduced: Boolean): ExitTransition =
+        if (reduced) ExitTransition.None
+        else fadeOut(exitTween(FAST_MS, reduced = false)) +
+            shrinkVertically(tween(durationMillis = FAST_MS, easing = ExitEasing)) { 0 }
+
+    fun tabCrossfade(reduced: Boolean): ContentTransform {
+        val enterDur = duration(NAV_MS, reduced)
+        val exitDur = duration(FAST_MS, reduced)
+        return fadeIn(tween(enterDur, easing = EnterEasing)) togetherWith
+            fadeOut(tween(exitDur, easing = ExitEasing))
+    }
+
+    fun <T> stateSpringOrSnap(reduced: Boolean): SpringSpec<T> =
+        if (reduced) spring(stiffness = 10_000f) else spring(dampingRatio = 0.88f, stiffness = 360f)
+
+    fun intSizeTween(reduced: Boolean): TweenSpec<IntSize> =
+        tween(durationMillis = duration(SMALL_STATE_MS, reduced), easing = StandardEasing)
 }
 
 @Immutable
@@ -217,6 +300,7 @@ fun HisabTheme(
     themeMode: ThemeMode = ThemeMode.DARK,
     accentPreset: AccentPreset = AccentPreset.ELECTRIC,
     isBangla: Boolean = false,
+    userReducedMotion: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val useDark = when (themeMode) {
@@ -225,11 +309,12 @@ fun HisabTheme(
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
     val context = LocalContext.current
-    val reducedMotion = remember(context) {
+    val systemReducedMotion = remember(context) {
         runCatching {
             Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
         }.getOrDefault(false)
     }
+    val reducedMotion = systemReducedMotion || userReducedMotion
 
     val colorScheme = if (useDark) buildDarkFintechScheme(accentPreset) else buildLightFintechScheme(accentPreset)
     val extraColors = if (useDark) buildDarkExtra(accentPreset) else buildLightExtra(accentPreset)

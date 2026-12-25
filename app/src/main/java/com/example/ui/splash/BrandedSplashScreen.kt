@@ -1,7 +1,10 @@
 package com.example.ui.splash
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,11 +17,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -39,15 +49,21 @@ import com.example.ui.components.HisabText
 import com.example.ui.theme.HisabMotion
 import com.example.ui.theme.LocalHisabExtraColors
 import com.example.ui.theme.LocalReducedMotion
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun BrandedSplashScreen(
+    appReady: Boolean = true,
     onFinished: () -> Unit,
 ) {
     val extra = LocalHisabExtraColors.current
     val reducedMotion = LocalReducedMotion.current
-    val logoScale = remember { Animatable(if (reducedMotion) 1f else 0.88f) }
+    val currentAppReady by rememberUpdatedState(appReady)
+    var revealDone by remember { mutableStateOf(false) }
+
+    val logoScale = remember { Animatable(if (reducedMotion) 1f else 0.90f) }
     val logoAlpha = remember { Animatable(if (reducedMotion) 1f else 0f) }
     val titleAlpha = remember { Animatable(if (reducedMotion) 1f else 0f) }
     val titleOffset = remember { Animatable(if (reducedMotion) 0f else 10f) }
@@ -55,16 +71,35 @@ fun BrandedSplashScreen(
 
     LaunchedEffect(reducedMotion) {
         if (!reducedMotion) {
-            logoAlpha.animateTo(1f, tween(200, easing = HisabMotion.StandardEasing))
-            logoScale.animateTo(1f, tween(240, easing = HisabMotion.StandardEasing))
-            titleAlpha.animateTo(1f, tween(180, easing = HisabMotion.StandardEasing))
-            titleOffset.animateTo(0f, tween(180, easing = HisabMotion.StandardEasing))
-            creditAlpha.animateTo(1f, tween(160, easing = HisabMotion.StandardEasing))
-            delay(220)
-        } else {
-            delay(100)
+            coroutineScope {
+                launch {
+                    logoAlpha.animateTo(1f, tween(HisabMotion.NAV_MS, easing = HisabMotion.EnterEasing))
+                }
+                launch {
+                    logoScale.animateTo(1f, tween(HisabMotion.ENTRANCE_MS, easing = HisabMotion.EnterEasing))
+                }
+                launch {
+                    delay(70)
+                    titleAlpha.animateTo(1f, tween(HisabMotion.NAV_MS, easing = HisabMotion.EnterEasing))
+                }
+                launch {
+                    delay(70)
+                    titleOffset.animateTo(0f, tween(HisabMotion.NAV_MS, easing = HisabMotion.EnterEasing))
+                }
+                launch {
+                    delay(120)
+                    creditAlpha.animateTo(1f, tween(HisabMotion.SMALL_STATE_MS, easing = HisabMotion.EnterEasing))
+                }
+            }
         }
-        onFinished()
+        revealDone = true
+    }
+
+    // Complete immediately once reveal finishes AND initialization is ready (never wait artificially)
+    LaunchedEffect(revealDone, currentAppReady) {
+        if (revealDone && currentAppReady) {
+            onFinished()
+        }
     }
 
     Box(
@@ -77,7 +112,7 @@ fun BrandedSplashScreen(
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        extra.primary.copy(alpha = if (extra.isDark) 0.16f else 0.08f),
+                        extra.primary.copy(alpha = (if (extra.isDark) 0.16f else 0.08f) * logoAlpha.value),
                         Color.Transparent,
                     ),
                     center = Offset(size.width / 2f, size.height * 0.44f),
@@ -134,7 +169,9 @@ fun BrandedSplashScreen(
                 text = "Track Every Taka.",
                 color = extra.primary,
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.alpha(titleAlpha.value),
+                modifier = Modifier
+                    .alpha(titleAlpha.value)
+                    .offset(y = (titleOffset.value * 0.6f).dp),
             )
 
             Spacer(Modifier.height(28.dp))
@@ -145,6 +182,25 @@ fun BrandedSplashScreen(
                 style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.6.sp),
                 modifier = Modifier.alpha(creditAlpha.value),
             )
+
+            // Only displayed if database/preferences are still initializing after reveal completes
+            AnimatedVisibility(
+                visible = revealDone && !appReady,
+                enter = fadeIn(HisabMotion.smallStateTween(reducedMotion)),
+                exit = fadeOut(HisabMotion.fastTween(reducedMotion)),
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Spacer(Modifier.height(20.dp))
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .width(104.dp)
+                            .height(3.dp)
+                            .clip(CircleShape),
+                        color = extra.primary,
+                        trackColor = extra.subtleSurface,
+                    )
+                }
+            }
         }
     }
 }

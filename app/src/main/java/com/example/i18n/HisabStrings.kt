@@ -299,6 +299,17 @@ interface HisabStrings {
     val savedSuccessFeedback: String
     val calculator: String
     val syncSuccessShort: String
+    val reducedMotion: String
+    val reducedMotionDesc: String
+    val biometricLock: String
+    val biometricLockDesc: String
+    val unlockWithFingerprint: String
+    val biometricPromptTitle: String
+    val biometricPromptSubtitle: String
+    val usePinFallback: String
+    val biometricNotEnrolled: String
+    val biometricUnavailable: String
+    val biometricFailedTryAgain: String
 }
 
 fun stringsFor(language: AppLanguage): HisabStrings = if (language == AppLanguage.BN) BanglaStrings else EnglishStrings
@@ -579,6 +590,17 @@ object EnglishStrings : HisabStrings {
     override val savedSuccessFeedback = "Recorded in ledger"
     override val calculator = "Calculator"
     override val syncSuccessShort = "Synced"
+    override val reducedMotion = "Reduce Motion"
+    override val reducedMotionDesc = "Minimize animations and transitions across the app"
+    override val biometricLock = "Fingerprint Lock"
+    override val biometricLockDesc = "Unlock Hisab with fingerprint or device biometrics"
+    override val unlockWithFingerprint = "Unlock with Fingerprint"
+    override val biometricPromptTitle = "Unlock Hisab-হিসাব"
+    override val biometricPromptSubtitle = "Verify your fingerprint or biometrics to continue"
+    override val usePinFallback = "Use PIN"
+    override val biometricNotEnrolled = "No fingerprint enrolled on this device. Set one up in system Security settings."
+    override val biometricUnavailable = "Biometric sensor unavailable on this device."
+    override val biometricFailedTryAgain = "Biometric check did not complete. Tap to try again."
 }
 
 object BanglaStrings : HisabStrings {
@@ -857,4 +879,15 @@ object BanglaStrings : HisabStrings {
     override val savedSuccessFeedback = "হিসাবে যুক্ত হয়েছে"
     override val calculator = "ক্যালকুলেটর"
     override val syncSuccessShort = "সিঙ্কড"
+    override val reducedMotion = "অ্যানিমেশন কমান"
+    override val reducedMotionDesc = "অ্যাপজুড়ে অ্যানিমেশন ও ট্রানজিশন সীমিত রাখুন"
+    override val biometricLock = "ফিঙ্গারপ্রিন্ট লক"
+    override val biometricLockDesc = "ফিঙ্গারপ্রিন্ট বা বায়োমেট্রিক্স দিয়ে অ্যাপ আনলক করুন"
+    override val unlockWithFingerprint = "ফিঙ্গারপ্রিন্ট দিয়ে আনলক করুন"
+    override val biometricPromptTitle = "Hisab-হিসাব আনলক করুন"
+    override val biometricPromptSubtitle = "চালিয়ে যেতে আপনার ফিঙ্গারপ্রিন্ট যাচাই করুন"
+    override val usePinFallback = "পিন ব্যবহার করুন"
+    override val biometricNotEnrolled = "এই ডিভাইসে কোনো ফিঙ্গারপ্রিন্ট যুক্ত নেই। সিস্টেম সেটিংস থেকে সেট করুন।"
+    override val biometricUnavailable = "এই ডিভাইসে ফিঙ্গারপ্রিন্ট সেন্সর উপলব্ধ নয়।"
+    override val biometricFailedTryAgain = "যাচাই সম্পন্ন হয়নি। আবার চেষ্টা করতে ট্যাপ করুন।"
 }

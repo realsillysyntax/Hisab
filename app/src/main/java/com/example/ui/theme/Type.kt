@@ -7,73 +7,121 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
 
-val InterFontFamily = FontFamily(
-    Font(R.font.inter_regular, FontWeight.Normal),
-    Font(R.font.inter_medium, FontWeight.Medium),
-    Font(R.font.inter_semibold, FontWeight.SemiBold),
-    Font(R.font.inter_bold, FontWeight.Bold),
-)
-
-val NotoSansBengaliFontFamily = FontFamily(
-    Font(R.font.noto_sans_bengali_regular, FontWeight.Normal),
-    Font(R.font.noto_sans_bengali_medium, FontWeight.Medium),
-    Font(R.font.noto_sans_bengali_semibold, FontWeight.SemiBold),
-    Font(R.font.noto_sans_bengali_bold, FontWeight.Bold),
+/**
+ * Primary English typeface: PlaytimeOblique.ttf from project repository.
+ */
+val PlaytimeFontFamily = FontFamily(
+    Font(R.font.playtime_oblique, FontWeight.Normal, FontStyle.Normal),
+    Font(R.font.playtime_oblique, FontWeight.Medium, FontStyle.Normal),
+    Font(R.font.playtime_oblique, FontWeight.SemiBold, FontStyle.Normal),
+    Font(R.font.playtime_oblique, FontWeight.Bold, FontStyle.Normal),
+    Font(R.font.playtime_oblique, FontWeight.Normal, FontStyle.Italic),
 )
 
 /**
- * Ensures any Bengali character (U+0980..U+09FF, including ৳ Taka U+09F3 and Bengali digits ০-৯)
- * inside Latin/mixed strings explicitly resolves to [NotoSansBengaliFontFamily] across all Android ROMs.
+ * Primary Bengali Unicode typeface: Li Purno Pran Unicode.ttf (+ Italic) from project repository.
+ */
+val PurnoPranFontFamily = FontFamily(
+    Font(R.font.li_purno_pran_unicode, FontWeight.Normal, FontStyle.Normal),
+    Font(R.font.li_purno_pran_unicode, FontWeight.Medium, FontStyle.Normal),
+    Font(R.font.li_purno_pran_unicode, FontWeight.SemiBold, FontStyle.Normal),
+    Font(R.font.li_purno_pran_unicode, FontWeight.Bold, FontStyle.Normal),
+    Font(R.font.li_purno_pran_unicode_italic, FontWeight.Normal, FontStyle.Italic),
+    Font(R.font.li_purno_pran_unicode_italic, FontWeight.Bold, FontStyle.Italic),
+)
+
+/**
+ * Symbol fallback for technical glyphs absent from PlaytimeOblique / Li Purno Pran Unicode
+ * (e.g. U+2212 minus '−', U+2192 arrow '→', U+2248 '≈', U+2022 '•', U+20AC '€', U+00A3 '£').
+ */
+val SymbolFallbackFontFamily = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal, FontStyle.Normal),
+    Font(R.font.inter_regular, FontWeight.Medium, FontStyle.Normal),
+    Font(R.font.inter_regular, FontWeight.SemiBold, FontStyle.Normal),
+    Font(R.font.inter_regular, FontWeight.Bold, FontStyle.Normal),
+)
+
+private enum class ScriptRunKind {
+    NEUTRAL,
+    BENGALI,
+    LATIN,
+    SYMBOL_FALLBACK,
+}
+
+private fun classifyChar(ch: Char): ScriptRunKind = when {
+    ch in '\u0980'..'\u09FF' || ch == '\u0964' || ch == '\u0965' -> ScriptRunKind.BENGALI
+    ch in 'A'..'Z' || ch in 'a'..'z' || ch in '0'..'9' -> ScriptRunKind.LATIN
+    ch == '\u2212' || ch == '\u2192' || ch == '\u2248' ||
+        ch == '\u20AC' || ch == '\u2022' || ch == '\u00A3' -> ScriptRunKind.SYMBOL_FALLBACK
+    else -> ScriptRunKind.NEUTRAL
+}
+
+/**
+ * Script-aware AnnotatedString builder:
+ * - Bengali Unicode runs (U+0980..U+09FF, including ৳ U+09F3, digits ০-৯, and ।/॥) -> [PurnoPranFontFamily]
+ * - English / Latin alphanumeric runs (A-Z, a-z, 0-9) -> [PlaytimeFontFamily]
+ * - Special UI/math symbols missing from custom fonts (−, →, ≈, €, •, £) -> [SymbolFallbackFontFamily]
+ * - Punctuation/whitespace inherits the ambient Typography fontFamily cleanly.
  */
 fun hisabMixedScriptString(text: String): AnnotatedString {
-    var hasBengali = false
+    if (text.isEmpty()) return AnnotatedString(text)
+
+    var needsSpanning = false
     for (ch in text) {
-        if (ch in '\u0980'..'\u09FF') {
-            hasBengali = true
+        if (classifyChar(ch) != ScriptRunKind.NEUTRAL) {
+            needsSpanning = true
             break
         }
     }
-    if (!hasBengali) return AnnotatedString(text)
+    if (!needsSpanning) return AnnotatedString(text)
+
     return buildAnnotatedString {
         append(text)
         var i = 0
         while (i < text.length) {
-            if (text[i] in '\u0980'..'\u09FF') {
-                val start = i
-                while (i < text.length && text[i] in '\u0980'..'\u09FF') {
-                    i++
-                }
-                addStyle(SpanStyle(fontFamily = NotoSansBengaliFontFamily), start, i)
-            } else {
+            val kind = classifyChar(text[i])
+            val start = i
+            i++
+            while (i < text.length && classifyChar(text[i]) == kind) {
                 i++
+            }
+            val family = when (kind) {
+                ScriptRunKind.BENGALI -> PurnoPranFontFamily
+                ScriptRunKind.LATIN -> PlaytimeFontFamily
+                ScriptRunKind.SYMBOL_FALLBACK -> SymbolFallbackFontFamily
+                ScriptRunKind.NEUTRAL -> null
+            }
+            if (family != null) {
+                addStyle(SpanStyle(fontFamily = family), start, i)
             }
         }
     }
 }
 
 fun buildHisabTypography(isBangla: Boolean): Typography {
-    val bodyFamily = if (isBangla) NotoSansBengaliFontFamily else InterFontFamily
-    val displayFamily = if (isBangla) NotoSansBengaliFontFamily else InterFontFamily
+    val bodyFamily = if (isBangla) PurnoPranFontFamily else PlaytimeFontFamily
+    val displayFamily = if (isBangla) PurnoPranFontFamily else PlaytimeFontFamily
 
     return Typography(
-        // Display / Hero balances: 32–38sp
+        // Display / Hero balances: 32–36sp
         displayLarge = TextStyle(
             fontFamily = displayFamily,
             fontWeight = FontWeight.Bold,
             fontSize = 36.sp,
             lineHeight = 44.sp,
-            letterSpacing = (-0.7).sp,
+            letterSpacing = (-0.5).sp,
         ),
         displayMedium = TextStyle(
             fontFamily = displayFamily,
             fontWeight = FontWeight.Bold,
             fontSize = 32.sp,
             lineHeight = 40.sp,
-            letterSpacing = (-0.5).sp,
+            letterSpacing = (-0.4).sp,
         ),
         // Screen titles: 24–28sp
         headlineLarge = TextStyle(
@@ -81,14 +129,14 @@ fun buildHisabTypography(isBangla: Boolean): Typography {
             fontWeight = FontWeight.Bold,
             fontSize = 28.sp,
             lineHeight = 36.sp,
-            letterSpacing = (-0.4).sp,
+            letterSpacing = (-0.3).sp,
         ),
         headlineMedium = TextStyle(
             fontFamily = displayFamily,
             fontWeight = FontWeight.Bold,
             fontSize = 24.sp,
             lineHeight = 32.sp,
-            letterSpacing = (-0.25).sp,
+            letterSpacing = (-0.2).sp,
         ),
         // Section headings: 18–20sp
         headlineSmall = TextStyle(
@@ -96,7 +144,7 @@ fun buildHisabTypography(isBangla: Boolean): Typography {
             fontWeight = FontWeight.SemiBold,
             fontSize = 20.sp,
             lineHeight = 28.sp,
-            letterSpacing = (-0.15).sp,
+            letterSpacing = (-0.1).sp,
         ),
         titleLarge = TextStyle(
             fontFamily = bodyFamily,
@@ -123,7 +171,7 @@ fun buildHisabTypography(isBangla: Boolean): Typography {
             fontSize = 15.sp,
             lineHeight = 22.sp,
         ),
-        // Secondary metadata: 13–14sp
+        // Secondary metadata: 13.5–14sp
         titleSmall = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.Medium,

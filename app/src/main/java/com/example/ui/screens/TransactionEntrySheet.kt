@@ -6,7 +6,10 @@ import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -45,7 +49,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -58,6 +61,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -83,8 +87,11 @@ import com.example.ui.components.HisabSegmentedSelector
 import com.example.ui.components.HisabText
 import com.example.ui.components.MoneyText
 import com.example.ui.components.accountIconFor
+import com.example.ui.components.rememberPressScale
+import com.example.ui.theme.HisabMotion
 import com.example.ui.theme.HisabSpacing
 import com.example.ui.theme.LocalHisabExtraColors
+import com.example.ui.theme.LocalReducedMotion
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -104,6 +111,7 @@ fun TransactionEntrySheet(
 ) {
     val s = state.strings
     val extra = LocalHisabExtraColors.current
+    val reduced = LocalReducedMotion.current
     val haptics = LocalHapticFeedback.current
     val isBn = state.prefs.language == AppLanguage.BN
     val bnDigits = state.prefs.useBanglaDigits
@@ -165,6 +173,7 @@ fun TransactionEntrySheet(
     var draftParsedNotice by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var isSaving by remember { mutableStateOf(false) }
+    var justSaved by remember { mutableStateOf(false) }
 
     val evaluatedMinor = remember(expr) { ExpressionEvaluator.evaluateToMinor(expr) }
 
@@ -259,7 +268,11 @@ fun TransactionEntrySheet(
                     onSelect = { txType = it },
                 )
 
-                AnimatedVisibility(visible = showMoreTypes) {
+                AnimatedVisibility(
+                    visible = showMoreTypes,
+                    enter = HisabMotion.expandableEnter(reduced),
+                    exit = HisabMotion.expandableExit(reduced),
+                ) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(
                             "REFUND" to s.txRefund,
@@ -277,7 +290,11 @@ fun TransactionEntrySheet(
                     }
                 }
 
-                if (draftParsedNotice) {
+                AnimatedVisibility(
+                    visible = draftParsedNotice,
+                    enter = HisabMotion.expandableEnter(reduced),
+                    exit = HisabMotion.expandableExit(reduced),
+                ) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = extra.warningSoft,
@@ -291,7 +308,11 @@ fun TransactionEntrySheet(
                     }
                 }
 
-                AnimatedVisibility(visible = showVoiceBox) {
+                AnimatedVisibility(
+                    visible = showVoiceBox,
+                    enter = HisabMotion.expandableEnter(reduced),
+                    exit = HisabMotion.expandableExit(reduced),
+                ) {
                     HisabCard(elevated = true, contentPadding = 14.dp) {
                         HisabText(s.voiceEntryTitle, style = MaterialTheme.typography.titleSmall, color = extra.textPrimary)
                         Spacer(Modifier.height(8.dp))
@@ -336,11 +357,16 @@ fun TransactionEntrySheet(
                 }
 
                 // Hero Amount Entry Surface
-                val accentBorder = when (txType) {
-                    "INCOME", "REFUND", "DEBT_RECEIVED" -> extra.income.copy(alpha = 0.5f)
-                    "TRANSFER", "CREDIT_CARD_PAYMENT" -> extra.transfer.copy(alpha = 0.5f)
-                    else -> extra.expense.copy(alpha = 0.45f)
+                val targetAccentBorder = when (txType) {
+                    "INCOME", "REFUND", "DEBT_RECEIVED" -> extra.income.copy(alpha = 0.55f)
+                    "TRANSFER", "CREDIT_CARD_PAYMENT" -> extra.transfer.copy(alpha = 0.55f)
+                    else -> extra.expense.copy(alpha = 0.5f)
                 }
+                val accentBorder by animateColorAsState(
+                    targetValue = targetAccentBorder,
+                    animationSpec = HisabMotion.smallStateTween(reduced),
+                    label = "tx_hero_border",
+                )
                 HisabCard(
                     elevated = false,
                     borderColor = accentBorder,
@@ -385,21 +411,31 @@ fun TransactionEntrySheet(
                             )
                         }
                     }
-                    if (currency != state.prefs.defaultCurrency) {
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(
-                            value = exchangeRate,
-                            onValueChange = { exchangeRate = it },
-                            label = { HisabText("${s.exchangeRate} (1 $currency → ${state.prefs.defaultCurrency})", style = MaterialTheme.typography.labelMedium) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                    AnimatedVisibility(
+                        visible = currency != state.prefs.defaultCurrency,
+                        enter = HisabMotion.expandableEnter(reduced),
+                        exit = HisabMotion.expandableExit(reduced),
+                    ) {
+                        Column {
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = exchangeRate,
+                                onValueChange = { exchangeRate = it },
+                                label = { HisabText("${s.exchangeRate} (1 $currency → ${state.prefs.defaultCurrency})", style = MaterialTheme.typography.labelMedium) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
                 }
 
                 // Integrated Calculator Keypad
-                AnimatedVisibility(visible = showCalcPad) {
+                AnimatedVisibility(
+                    visible = showCalcPad,
+                    enter = HisabMotion.expandableEnter(reduced),
+                    exit = HisabMotion.expandableExit(reduced),
+                ) {
                     val keys = listOf(
                         listOf("7", "8", "9", "+"),
                         listOf("4", "5", "6", "-"),
@@ -411,23 +447,29 @@ fun TransactionEntrySheet(
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 row.forEach { k ->
                                     val isOp = k in listOf("+", "-", "*", "C", "⌫")
+                                    val (keyInteraction, keyScale) = rememberPressScale(targetScale = HisabMotion.PRESS_SCALE_FAB)
                                     Surface(
                                         onClick = {
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            errorMsg = null
                                             expr = when (k) {
                                                 "C" -> ""
                                                 "⌫" -> if (expr.isNotEmpty()) expr.dropLast(1) else ""
                                                 else -> expr + k
                                             }
                                         },
+                                        interactionSource = keyInteraction,
                                         shape = RoundedCornerShape(12.dp),
                                         color = if (isOp) extra.primarySoft else extra.surface,
                                         border = BorderStroke(1.dp, extra.border),
                                         modifier = Modifier
                                             .weight(1f)
-                                            .height(48.dp),
+                                            .height(48.dp)
+                                            .scale(keyScale)
+                                            .testTag("calc_key_$k"),
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
-                                            Text(
+                                            HisabText(
                                                 text = k,
                                                 style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                                                 fontWeight = FontWeight.SemiBold,
@@ -442,7 +484,11 @@ fun TransactionEntrySheet(
                 }
 
                 // Category Icon Grid (hidden for transfers)
-                if (txType != "TRANSFER" && txType != "CREDIT_CARD_PAYMENT") {
+                AnimatedVisibility(
+                    visible = txType != "TRANSFER" && txType != "CREDIT_CARD_PAYMENT",
+                    enter = HisabMotion.expandableEnter(reduced),
+                    exit = HisabMotion.expandableExit(reduced),
+                ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         HisabText(s.category, style = MaterialTheme.typography.titleSmall, color = extra.textSecondary)
                         val rows = remember(filteredCategories) { filteredCategories.chunked(4) }
@@ -455,14 +501,34 @@ fun TransactionEntrySheet(
                                     rowCats.forEach { cat ->
                                         val selected = categoryId == cat.id
                                         val catColor = Color(cat.colorHex)
+                                        val (catInteraction, catPressScale) = rememberPressScale(targetScale = HisabMotion.PRESS_SCALE_CARD)
+                                        val catSelectScale by animateFloatAsState(
+                                            targetValue = if (selected && !reduced) 1.03f else 1f,
+                                            animationSpec = HisabMotion.fastTween(reduced),
+                                            label = "cat_sel_scale",
+                                        )
+                                        val catBg by animateColorAsState(
+                                            targetValue = if (selected) catColor.copy(alpha = 0.16f) else extra.surface,
+                                            animationSpec = HisabMotion.smallStateTween(reduced),
+                                            label = "cat_bg",
+                                        )
+                                        val catBorder by animateColorAsState(
+                                            targetValue = if (selected) catColor else extra.border.copy(alpha = 0.65f),
+                                            animationSpec = HisabMotion.smallStateTween(reduced),
+                                            label = "cat_border",
+                                        )
                                         Surface(
                                             onClick = { categoryId = cat.id },
-                                            modifier = Modifier.weight(1f),
+                                            interactionSource = catInteraction,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .scale(catPressScale * catSelectScale)
+                                                .testTag("cat_tile_${cat.id}"),
                                             shape = RoundedCornerShape(14.dp),
-                                            color = if (selected) catColor.copy(alpha = 0.16f) else extra.surface,
+                                            color = catBg,
                                             border = BorderStroke(
                                                 width = if (selected) 1.5.dp else 1.dp,
-                                                color = if (selected) catColor else extra.border.copy(alpha = 0.65f),
+                                                color = catBorder,
                                             ),
                                         ) {
                                             Column(
@@ -504,13 +570,17 @@ fun TransactionEntrySheet(
                                 leadingIcon = {
                                     Icon(accountIconFor(acc.accountType), null, modifier = Modifier.size(16.dp))
                                 },
-                                label = { Text(acc.name, style = MaterialTheme.typography.labelMedium) },
+                                label = { HisabText(acc.name, style = MaterialTheme.typography.labelMedium) },
                             )
                         }
                     }
                 }
 
-                if (txType == "TRANSFER" || txType == "CREDIT_CARD_PAYMENT") {
+                AnimatedVisibility(
+                    visible = txType == "TRANSFER" || txType == "CREDIT_CARD_PAYMENT",
+                    enter = HisabMotion.expandableEnter(reduced),
+                    exit = HisabMotion.expandableExit(reduced),
+                ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         HisabText(s.toAccount, style = MaterialTheme.typography.titleSmall, color = extra.textSecondary)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -521,7 +591,7 @@ fun TransactionEntrySheet(
                                     leadingIcon = {
                                         Icon(accountIconFor(acc.accountType), null, modifier = Modifier.size(16.dp))
                                     },
-                                    label = { Text(acc.name, style = MaterialTheme.typography.labelMedium) },
+                                    label = { HisabText(acc.name, style = MaterialTheme.typography.labelMedium) },
                                 )
                             }
                         }
@@ -594,7 +664,11 @@ fun TransactionEntrySheet(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    if (attachmentUri != null || startReceiptPicker) {
+                    AnimatedVisibility(
+                        visible = attachmentUri != null || startReceiptPicker,
+                        enter = HisabMotion.expandableEnter(reduced),
+                        exit = HisabMotion.expandableExit(reduced),
+                    ) {
                         HisabText(
                             text = s.receiptScanNote,
                             style = MaterialTheme.typography.labelSmall,
@@ -603,20 +677,6 @@ fun TransactionEntrySheet(
                     }
                 }
 
-                errorMsg?.let { msg ->
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = extra.expenseSoft,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        HisabText(
-                            text = msg,
-                            color = extra.expense,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        )
-                    }
-                }
             }
 
             // Pinned Sticky Bottom Action Bar (ALWAYS above navigation bar & IME)
@@ -629,6 +689,27 @@ fun TransactionEntrySheet(
             ) {
                 Column {
                     HorizontalDivider(color = extra.border.copy(alpha = 0.8f))
+                    AnimatedVisibility(
+                        visible = errorMsg != null,
+                        enter = HisabMotion.expandableEnter(reduced),
+                        exit = HisabMotion.expandableExit(reduced),
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = extra.expenseSoft,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = HisabSpacing.screenHorizontal)
+                                .padding(top = 10.dp),
+                        ) {
+                            HisabText(
+                                text = errorMsg.orEmpty(),
+                                color = extra.expense,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            )
+                        }
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -640,54 +721,96 @@ fun TransactionEntrySheet(
                             onClick = onDismiss,
                             modifier = Modifier.weight(1f),
                         )
-                        HisabPrimaryButton(
-                            text = s.save,
-                            loading = isSaving,
-                            onClick = {
-                                if (isSaving) return@HisabPrimaryButton
-                                val minor = evaluatedMinor
-                                if (minor == null || minor <= 0L) {
-                                    errorMsg = s.invalidAmount
-                                    return@HisabPrimaryButton
+                        AnimatedContent(
+                            targetState = justSaved,
+                            transitionSpec = { HisabMotion.tabCrossfade(reduced) },
+                            modifier = Modifier.weight(1.3f),
+                            label = "tx_save_confirm",
+                        ) { saved ->
+                            if (saved) {
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = extra.incomeSoft,
+                                    border = BorderStroke(1.dp, extra.income.copy(alpha = 0.45f)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minHeight = 50.dp)
+                                        .testTag("tx_saved_confirmation"),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.CheckCircle,
+                                            contentDescription = s.transactionSaved,
+                                            tint = extra.income,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        HisabText(
+                                            text = s.transactionSaved,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = extra.income,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                 }
-                                if (accountId.isBlank()) {
-                                    errorMsg = s.selectAccount
-                                    return@HisabPrimaryButton
-                                }
-                                isSaving = true
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                val repMinor = if (currency == state.prefs.defaultCurrency) {
-                                    minor
-                                } else {
-                                    MoneyMath.convertMinorUnits(minor, exchangeRate)
-                                }
-                                val rateDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(txTimestampMillis))
-                                val tx = TransactionEntity(
-                                    id = initialTx?.id ?: "tx_${UUID.randomUUID().toString().replace("-", "").take(12)}",
-                                    txType = txType,
-                                    amountMinor = minor,
-                                    originalCurrency = currency,
-                                    reportingAmountMinor = repMinor,
-                                    reportingCurrency = state.prefs.defaultCurrency,
-                                    exchangeRate = if (currency == state.prefs.defaultCurrency) "1.00" else exchangeRate,
-                                    exchangeRateDate = rateDate,
-                                    categoryId = if (txType in listOf("TRANSFER", "CREDIT_CARD_PAYMENT")) null else categoryId,
-                                    accountId = accountId,
-                                    toAccountId = if (txType in listOf("TRANSFER", "CREDIT_CARD_PAYMENT")) toAccountId else null,
-                                    txTimestampMillis = txTimestampMillis,
-                                    description = description.trim(),
-                                    merchant = merchant.trim(),
-                                    notes = notes.trim(),
-                                    attachmentUri = attachmentUri,
-                                    createdAtMillis = initialTx?.createdAtMillis ?: System.currentTimeMillis(),
-                                    updatedAtMillis = System.currentTimeMillis(),
+                            } else {
+                                HisabPrimaryButton(
+                                    text = s.save,
+                                    loading = isSaving,
+                                    onClick = {
+                                        if (isSaving || justSaved) return@HisabPrimaryButton
+                                        val minor = evaluatedMinor
+                                        if (minor == null || minor <= 0L) {
+                                            errorMsg = s.invalidAmount
+                                            return@HisabPrimaryButton
+                                        }
+                                        if (accountId.isBlank()) {
+                                            errorMsg = s.selectAccount
+                                            return@HisabPrimaryButton
+                                        }
+                                        isSaving = true
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        val repMinor = if (currency == state.prefs.defaultCurrency) {
+                                            minor
+                                        } else {
+                                            MoneyMath.convertMinorUnits(minor, exchangeRate)
+                                        }
+                                        val rateDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(txTimestampMillis))
+                                        val tx = TransactionEntity(
+                                            id = initialTx?.id ?: "tx_${UUID.randomUUID().toString().replace("-", "").take(12)}",
+                                            txType = txType,
+                                            amountMinor = minor,
+                                            originalCurrency = currency,
+                                            reportingAmountMinor = repMinor,
+                                            reportingCurrency = state.prefs.defaultCurrency,
+                                            exchangeRate = if (currency == state.prefs.defaultCurrency) "1.00" else exchangeRate,
+                                            exchangeRateDate = rateDate,
+                                            categoryId = if (txType in listOf("TRANSFER", "CREDIT_CARD_PAYMENT")) null else categoryId,
+                                            accountId = accountId,
+                                            toAccountId = if (txType in listOf("TRANSFER", "CREDIT_CARD_PAYMENT")) toAccountId else null,
+                                            txTimestampMillis = txTimestampMillis,
+                                            description = description.trim(),
+                                            merchant = merchant.trim(),
+                                            notes = notes.trim(),
+                                            attachmentUri = attachmentUri,
+                                            createdAtMillis = initialTx?.createdAtMillis ?: System.currentTimeMillis(),
+                                            updatedAtMillis = System.currentTimeMillis(),
+                                        )
+                                        isSaving = false
+                                        justSaved = true
+                                        onSave(tx)
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("save_tx_button"),
                                 )
-                                onSave(tx)
-                            },
-                            modifier = Modifier
-                                .weight(1.3f)
-                                .testTag("save_tx_button"),
-                        )
+                            }
+                        }
                     }
                 }
             }
@@ -711,10 +834,14 @@ fun TransactionEntrySheet(
                         txTimestampMillis = newCal.timeInMillis
                     }
                     showDatePicker = false
-                }) { Text(s.confirm) }
+                }) {
+                    HisabText(s.confirm, style = MaterialTheme.typography.labelLarge, color = extra.primary)
+                }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text(s.cancel) }
+                TextButton(onClick = { showDatePicker = false }) {
+                    HisabText(s.cancel, style = MaterialTheme.typography.labelLarge, color = extra.textSecondary)
+                }
             },
         ) {
             DatePicker(state = datePickerState)

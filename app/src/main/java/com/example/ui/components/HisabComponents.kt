@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Bolt
@@ -52,7 +54,6 @@ import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.PhoneAndroid
-import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material.icons.outlined.School
@@ -136,6 +137,22 @@ fun HisabText(
     )
 }
 
+@Composable
+fun rememberPressScale(
+    enabled: Boolean = true,
+    targetScale: Float = HisabMotion.PRESS_SCALE_BUTTON,
+): Pair<MutableInteractionSource, Float> {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val reduced = LocalReducedMotion.current
+    val scale by animateFloatAsState(
+        targetValue = if (enabled && pressed && !reduced) targetScale else 1f,
+        animationSpec = HisabMotion.fastTween(reduced),
+        label = "hisab_press_scale",
+    )
+    return interaction to scale
+}
+
 /**
  * Editorial grouped surface — clean contrast without heavy outlines everywhere.
  */
@@ -160,14 +177,7 @@ fun HisabCard(
     val shape = RoundedCornerShape(18.dp)
 
     if (onClick != null) {
-        val interaction = remember { MutableInteractionSource() }
-        val pressed by interaction.collectIsPressedAsState()
-        val reduced = LocalReducedMotion.current
-        val scale by animateFloatAsState(
-            targetValue = if (pressed && !reduced) 0.985f else 1f,
-            animationSpec = tween(HisabMotion.MICRO_MS),
-            label = "card_press",
-        )
+        val (interaction, scale) = rememberPressScale(targetScale = HisabMotion.PRESS_SCALE_CARD)
         Surface(
             onClick = onClick,
             interactionSource = interaction,
@@ -238,13 +248,9 @@ fun HisabPrimaryButton(
     loading: Boolean = false,
     icon: ImageVector? = null,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val reduced = LocalReducedMotion.current
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && !reduced) 0.98f else 1f,
-        animationSpec = tween(HisabMotion.MICRO_MS),
-        label = "btn_scale",
+    val (interaction, scale) = rememberPressScale(
+        enabled = enabled && !loading,
+        targetScale = HisabMotion.PRESS_SCALE_BUTTON,
     )
     Button(
         onClick = onClick,
@@ -292,9 +298,11 @@ fun HisabSecondaryButton(
     icon: ImageVector? = null,
 ) {
     val extra = LocalHisabExtraColors.current
+    val (interaction, scale) = rememberPressScale(enabled = enabled, targetScale = HisabMotion.PRESS_SCALE_BUTTON)
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
+        interactionSource = interaction,
         shape = RoundedCornerShape(14.dp),
         border = BorderStroke(1.dp, extra.border),
         colors = ButtonDefaults.outlinedButtonColors(
@@ -302,7 +310,9 @@ fun HisabSecondaryButton(
             contentColor = extra.textPrimary,
         ),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        modifier = modifier.defaultMinSize(minHeight = 50.dp),
+        modifier = modifier
+            .defaultMinSize(minHeight = 50.dp)
+            .scale(scale),
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = extra.primary)
@@ -329,11 +339,15 @@ fun HisabTertiaryButton(
 ) {
     val extra = LocalHisabExtraColors.current
     val ink = color ?: extra.primary
+    val (interaction, scale) = rememberPressScale(enabled = enabled, targetScale = HisabMotion.PRESS_SCALE_BUTTON)
     TextButton(
         onClick = onClick,
         enabled = enabled,
+        interactionSource = interaction,
         shape = RoundedCornerShape(12.dp),
-        modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+        modifier = modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .scale(scale),
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
@@ -359,9 +373,11 @@ fun HisabDestructiveButton(
     icon: ImageVector? = null,
 ) {
     val extra = LocalHisabExtraColors.current
+    val (interaction, scale) = rememberPressScale(enabled = enabled, targetScale = HisabMotion.PRESS_SCALE_BUTTON)
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
+        interactionSource = interaction,
         shape = RoundedCornerShape(14.dp),
         border = BorderStroke(1.dp, extra.expense.copy(alpha = 0.4f)),
         colors = ButtonDefaults.outlinedButtonColors(
@@ -369,7 +385,9 @@ fun HisabDestructiveButton(
             contentColor = extra.expense,
         ),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        modifier = modifier.defaultMinSize(minHeight = 50.dp),
+        modifier = modifier
+            .defaultMinSize(minHeight = 50.dp)
+            .scale(scale),
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = extra.expense)
@@ -396,15 +414,24 @@ fun HisabIconActionButton(
     selected: Boolean = false,
 ) {
     val extra = LocalHisabExtraColors.current
+    val reduced = LocalReducedMotion.current
+    val (interaction, scale) = rememberPressScale(targetScale = HisabMotion.PRESS_SCALE_FAB)
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) extra.primarySoft else Color.Transparent,
+        animationSpec = HisabMotion.smallStateTween(reduced),
+        label = "icon_btn_bg",
+    )
     IconButton(
         onClick = onClick,
+        interactionSource = interaction,
         modifier = modifier,
     ) {
         Box(
             modifier = Modifier
                 .size(36.dp)
+                .scale(scale)
                 .clip(CircleShape)
-                .background(if (selected) extra.primarySoft else Color.Transparent),
+                .background(bgColor),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -425,6 +452,7 @@ fun <T> HisabSegmentedSelector(
     modifier: Modifier = Modifier,
 ) {
     val extra = LocalHisabExtraColors.current
+    val reduced = LocalReducedMotion.current
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
@@ -437,13 +465,26 @@ fun <T> HisabSegmentedSelector(
         ) {
             options.forEach { (value, label) ->
                 val isSel = value == selected
+                val (interaction, scale) = rememberPressScale(targetScale = HisabMotion.PRESS_SCALE_CARD)
+                val bg by animateColorAsState(
+                    targetValue = if (isSel) extra.surface else Color.Transparent,
+                    animationSpec = HisabMotion.smallStateTween(reduced),
+                    label = "seg_bg",
+                )
+                val ink by animateColorAsState(
+                    targetValue = if (isSel) extra.textPrimary else extra.textSecondary,
+                    animationSpec = HisabMotion.smallStateTween(reduced),
+                    label = "seg_ink",
+                )
                 Surface(
                     onClick = { onSelect(value) },
+                    interactionSource = interaction,
                     modifier = Modifier
                         .weight(1f)
-                        .defaultMinSize(minHeight = 44.dp),
+                        .defaultMinSize(minHeight = 48.dp)
+                        .scale(scale),
                     shape = RoundedCornerShape(10.dp),
-                    color = if (isSel) extra.surface else Color.Transparent,
+                    color = bg,
                     shadowElevation = if (isSel && !extra.isDark) 1.dp else 0.dp,
                 ) {
                     Box(
@@ -454,7 +495,7 @@ fun <T> HisabSegmentedSelector(
                             text = label,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
-                            color = if (isSel) extra.textPrimary else extra.textSecondary,
+                            color = ink,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -480,15 +521,25 @@ fun HisabBudgetProgressBar(
     val clamped = ratio.coerceIn(0f, 1f)
     val animated by animateFloatAsState(
         targetValue = clamped,
-        animationSpec = tween(if (reduced) 0 else HisabMotion.EMPHASIZED_MS, easing = HisabMotion.StandardEasing),
+        animationSpec = HisabMotion.enterTween(HisabMotion.ENTRANCE_MS, reduced),
         label = "budget_bar",
     )
 
-    val (statusColor, statusBg, statusIcon, statusText) = when {
+    val (targetColor, targetBg, statusIcon, statusText) = when {
         ratio >= 1f -> Quad(extra.expense, extra.expenseSoft, Icons.Outlined.ErrorOutline, exceededLabel)
         ratio >= 0.75f -> Quad(extra.warning, extra.warningSoft, Icons.Outlined.WarningAmber, approachingLabel)
         else -> Quad(extra.income, extra.incomeSoft, Icons.Outlined.CheckCircle, healthyLabel)
     }
+    val statusColor by animateColorAsState(
+        targetValue = targetColor,
+        animationSpec = HisabMotion.smallStateTween(reduced),
+        label = "budget_color",
+    )
+    val statusBg by animateColorAsState(
+        targetValue = targetBg,
+        animationSpec = HisabMotion.smallStateTween(reduced),
+        label = "budget_bg",
+    )
 
     Column(modifier = modifier.fillMaxWidth()) {
         LinearProgressIndicator(
@@ -536,8 +587,9 @@ fun MoneyText(
     AnimatedContent(
         targetState = text,
         transitionSpec = {
-            val dur = if (reduced) 0 else HisabMotion.MICRO_MS
-            fadeIn(tween(dur)) togetherWith fadeOut(tween(dur))
+            val dur = HisabMotion.duration(HisabMotion.SMALL_STATE_MS, reduced)
+            fadeIn(tween(dur, easing = HisabMotion.EnterEasing)) togetherWith
+                fadeOut(tween(HisabMotion.duration(HisabMotion.FAST_MS, reduced), easing = HisabMotion.ExitEasing))
         },
         label = "money_transition",
     ) { value ->
@@ -568,7 +620,7 @@ fun BrandedEmptyState(
 ) {
     val extra = LocalHisabExtraColors.current
     val (icon, accent, bg) = when (kind) {
-        EmptyStateKind.NO_TRANSACTIONS -> Triple(Icons.Outlined.ReceiptLong, extra.primary, extra.primarySoft)
+        EmptyStateKind.NO_TRANSACTIONS -> Triple(Icons.AutoMirrored.Outlined.ReceiptLong, extra.primary, extra.primarySoft)
         EmptyStateKind.NO_FILTER_MATCHES -> Triple(Icons.Outlined.SearchOff, extra.textSecondary, extra.subtleSurface)
         EmptyStateKind.INSUFFICIENT_ANALYTICS -> Triple(Icons.Outlined.Insights, extra.primary, extra.primarySoft)
         EmptyStateKind.NO_BUDGETS -> Triple(Icons.Outlined.Wallet, extra.income, extra.incomeSoft)
@@ -706,11 +758,18 @@ fun TransactionRowCard(
     }
     val catLabel = if (isBangla) category?.nameBn ?: tx.txType else category?.nameEn ?: tx.txType
 
+    val (interaction, scale) = rememberPressScale(targetScale = HisabMotion.PRESS_SCALE_CARD)
+
     Row(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 60.dp)
-            .clickable(onClick = onClick)
+            .scale(scale)
+            .clickable(
+                interactionSource = interaction,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                onClick = onClick,
+            )
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

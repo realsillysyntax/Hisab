@@ -1,5 +1,14 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,17 +19,20 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.ChevronLeft
@@ -29,7 +41,6 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.FormatListBulleted
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DropdownMenu
@@ -40,8 +51,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -51,10 +62,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.core.MoneyMath
 import com.example.data.local.CategoryEntity
@@ -65,11 +78,14 @@ import com.example.ui.components.BrandedEmptyState
 import com.example.ui.components.EmptyStateKind
 import com.example.ui.components.HisabCard
 import com.example.ui.components.HisabIconActionButton
+import com.example.ui.components.HisabTertiaryButton
 import com.example.ui.components.HisabText
 import com.example.ui.components.MoneyText
 import com.example.ui.components.TransactionRowCard
+import com.example.ui.theme.HisabMotion
 import com.example.ui.theme.HisabSpacing
 import com.example.ui.theme.LocalHisabExtraColors
+import com.example.ui.theme.LocalReducedMotion
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -92,12 +108,14 @@ fun LedgerScreen(
 ) {
     val s = state.strings
     val extra = LocalHisabExtraColors.current
+    val reduced = LocalReducedMotion.current
     val cur = state.prefs.defaultCurrency
     val isBn = state.prefs.language == AppLanguage.BN
     val bnDigits = state.prefs.useBanglaDigits
     val masked = state.prefs.privacyMode
 
     var query by remember { mutableStateOf("") }
+    var searchFocused by remember { mutableStateOf(false) }
     var typeFilter by remember { mutableStateOf("ALL") }
     var accountFilter by remember { mutableStateOf<String?>(null) }
     var categoryFilter by remember { mutableStateOf<String?>(null) }
@@ -105,6 +123,7 @@ fun LedgerScreen(
     var calendarMode by remember { mutableStateOf(false) }
     var monthOffset by remember { mutableIntStateOf(0) }
     var selectedDay by remember { mutableStateOf<Int?>(null) }
+    var expandedTxId by remember { mutableStateOf<String?>(null) }
 
     val catsMap = remember(state.categories) { state.categories.associateBy { it.id } }
     val accMap = remember(state.accounts) { state.accounts.associateBy { it.id } }
@@ -223,13 +242,14 @@ fun LedgerScreen(
                         onClick = { sortHigh = !sortHigh },
                     )
                     HisabIconActionButton(
-                        icon = if (calendarMode) Icons.Outlined.FormatListBulleted else Icons.Outlined.CalendarMonth,
+                        icon = if (calendarMode) Icons.AutoMirrored.Outlined.FormatListBulleted else Icons.Outlined.CalendarMonth,
                         contentDescription = if (calendarMode) s.listView else s.calendarView,
                         selected = calendarMode,
                         onClick = {
                             calendarMode = !calendarMode
                             if (!calendarMode) selectedDay = null
                         },
+                        modifier = Modifier.testTag("ledger_calendar_toggle"),
                     )
                 }
             }
@@ -238,6 +258,12 @@ fun LedgerScreen(
         // Compact Summary Strip
         if (state.transactions.isNotEmpty()) {
             item {
+                val net = filteredIncomeMinor - filteredExpenseMinor
+                val netColor by animateColorAsState(
+                    targetValue = if (net >= 0) extra.income else extra.expense,
+                    animationSpec = HisabMotion.smallStateTween(reduced),
+                    label = "ledger_net_color",
+                )
                 HisabCard(contentPadding = 16.dp) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -263,10 +289,9 @@ fun LedgerScreen(
                         }
                         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                             HisabText(s.netFlow, style = MaterialTheme.typography.labelSmall, color = extra.textSecondary)
-                            val net = filteredIncomeMinor - filteredExpenseMinor
                             MoneyText(
                                 text = MoneyMath.formatMoney(net, cur, bnDigits, showPlus = true, privacyMasked = masked),
-                                color = if (net >= 0) extra.income else extra.expense,
+                                color = netColor,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -276,20 +301,38 @@ fun LedgerScreen(
             }
         }
 
-        // Search input
+        // Search input with focus highlight animation
         item {
+            val searchBg by animateColorAsState(
+                targetValue = if (searchFocused) extra.surface else extra.subtleSurface.copy(alpha = 0.65f),
+                animationSpec = HisabMotion.smallStateTween(reduced),
+                label = "ledger_search_bg",
+            )
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
                 placeholder = { HisabText(s.searchTransactions, style = MaterialTheme.typography.bodyMedium, color = extra.textSecondary) },
-                leadingIcon = { Icon(Icons.Outlined.Search, null, tint = extra.textSecondary) },
+                leadingIcon = {
+                    Icon(
+                        Icons.Outlined.Search,
+                        null,
+                        tint = if (searchFocused) extra.primary else extra.textSecondary,
+                    )
+                },
                 trailingIcon = if (query.isNotEmpty()) {
                     { IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, s.close) } }
                 } else null,
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = searchBg,
+                    unfocusedContainerColor = searchBg,
+                    focusedBorderColor = extra.primary,
+                    unfocusedBorderColor = extra.border,
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .onFocusChanged { searchFocused = it.isFocused }
                     .testTag("ledger_search_input"),
             )
         }
@@ -371,26 +414,13 @@ fun LedgerScreen(
             }
         }
 
-        // Calendar Grid Mode
-        if (calendarMode) {
-            item {
-                val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
-                val firstDayOfWeek = cal.get(Calendar.DAY_OF_WEEK) - 1
-                val dayMarks = remember(state.transactions, curYear, curMonth) {
-                    val map = mutableMapOf<Int, Pair<Boolean, Boolean>>()
-                    for (tx in state.transactions) {
-                        val tc = Calendar.getInstance().apply { timeInMillis = tx.txTimestampMillis }
-                        if (tc.get(Calendar.YEAR) == curYear && tc.get(Calendar.MONTH) == curMonth) {
-                            val d = tc.get(Calendar.DAY_OF_MONTH)
-                            val prev = map[d] ?: (false to false)
-                            val inc = prev.first || tx.txType in listOf("INCOME", "REFUND")
-                            val exp = prev.second || tx.txType == "EXPENSE"
-                            map[d] = inc to exp
-                        }
-                    }
-                    map
-                }
-
+        // Calendar Grid Mode (Animated expand + month slide transition)
+        item {
+            AnimatedVisibility(
+                visible = calendarMode,
+                enter = HisabMotion.expandableEnter(reduced),
+                exit = HisabMotion.expandableExit(reduced),
+            ) {
                 HisabCard(contentPadding = 14.dp) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -400,15 +430,21 @@ fun LedgerScreen(
                         IconButton(onClick = { monthOffset--; selectedDay = null }) {
                             Icon(Icons.Outlined.ChevronLeft, s.back)
                         }
-                        HisabText(monthLabel, style = MaterialTheme.typography.titleMedium, color = extra.textPrimary)
+                        AnimatedContent(
+                            targetState = monthLabel,
+                            transitionSpec = { HisabMotion.tabCrossfade(reduced) },
+                            label = "ledger_month_label",
+                        ) { label ->
+                            HisabText(label, style = MaterialTheme.typography.titleMedium, color = extra.textPrimary)
+                        }
                         IconButton(onClick = { monthOffset++; selectedDay = null }) {
                             Icon(Icons.Outlined.ChevronRight, s.next)
                         }
                     }
                     Row(modifier = Modifier.fillMaxWidth()) {
                         listOf("S", "M", "T", "W", "T", "F", "S").forEach { d ->
-                            Text(
-                                d,
+                            HisabText(
+                                text = d,
                                 modifier = Modifier.weight(1f),
                                 textAlign = TextAlign.Center,
                                 style = MaterialTheme.typography.labelSmall,
@@ -417,42 +453,90 @@ fun LedgerScreen(
                         }
                     }
                     Spacer(Modifier.height(6.dp))
-                    val totalCells = firstDayOfWeek + daysInMonth
-                    val rows = (totalCells + 6) / 7
-                    for (r in 0 until rows) {
-                        Row(modifier = Modifier.fillMaxWidth()) {
-                            for (c in 0..6) {
-                                val cellIdx = r * 7 + c
-                                val dayNum = cellIdx - firstDayOfWeek + 1
-                                if (dayNum in 1..daysInMonth) {
-                                    val isSelected = selectedDay == dayNum
-                                    val mark = dayMarks[dayNum]
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .aspectRatio(1f)
-                                            .padding(2.dp)
-                                            .clip(CircleShape)
-                                            .background(if (isSelected) extra.primary else Color.Transparent)
-                                            .clickable { selectedDay = if (isSelected) null else dayNum },
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            HisabText(
-                                                text = if (bnDigits) MoneyMath.toBanglaDigits("$dayNum") else "$dayNum",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else extra.textPrimary,
+                    AnimatedContent(
+                        targetState = monthOffset,
+                        transitionSpec = {
+                            if (reduced) {
+                                HisabMotion.tabCrossfade(reduced = true)
+                            } else {
+                                val dir = if (targetState > initialState) 1 else -1
+                                (slideInHorizontally(HisabMotion.navTween(reduced = false)) { dir * it / 4 } +
+                                    fadeIn(HisabMotion.navTween(reduced = false))) togetherWith
+                                    (slideOutHorizontally(HisabMotion.fastTween(reduced = false)) { -dir * it / 4 } +
+                                        fadeOut(HisabMotion.fastTween(reduced = false)))
+                            }
+                        },
+                        label = "ledger_calendar_month",
+                    ) { offsetVal ->
+                        val offsetCal = remember(offsetVal) {
+                            Calendar.getInstance().apply {
+                                set(Calendar.DAY_OF_MONTH, 1)
+                                add(Calendar.MONTH, offsetVal)
+                            }
+                        }
+                        val yr = offsetCal.get(Calendar.YEAR)
+                        val mo = offsetCal.get(Calendar.MONTH)
+                        val daysInMonth = offsetCal.getActualMaximum(Calendar.DAY_OF_MONTH)
+                        val firstDayOfWeek = offsetCal.get(Calendar.DAY_OF_WEEK) - 1
+                        val dayMarks = remember(state.transactions, yr, mo) {
+                            val map = mutableMapOf<Int, Pair<Boolean, Boolean>>()
+                            for (tx in state.transactions) {
+                                val tc = Calendar.getInstance().apply { timeInMillis = tx.txTimestampMillis }
+                                if (tc.get(Calendar.YEAR) == yr && tc.get(Calendar.MONTH) == mo) {
+                                    val d = tc.get(Calendar.DAY_OF_MONTH)
+                                    val prev = map[d] ?: (false to false)
+                                    val inc = prev.first || tx.txType in listOf("INCOME", "REFUND")
+                                    val exp = prev.second || tx.txType == "EXPENSE"
+                                    map[d] = inc to exp
+                                }
+                            }
+                            map
+                        }
+
+                        Column {
+                            val totalCells = firstDayOfWeek + daysInMonth
+                            val rows = (totalCells + 6) / 7
+                            for (r in 0 until rows) {
+                                Row(modifier = Modifier.fillMaxWidth()) {
+                                    for (c in 0..6) {
+                                        val cellIdx = r * 7 + c
+                                        val dayNum = cellIdx - firstDayOfWeek + 1
+                                        if (dayNum in 1..daysInMonth) {
+                                            val isSelected = selectedDay == dayNum
+                                            val mark = dayMarks[dayNum]
+                                            val cellBg by animateColorAsState(
+                                                targetValue = if (isSelected) extra.primary else Color.Transparent,
+                                                animationSpec = HisabMotion.fastTween(reduced),
+                                                label = "cal_day_bg",
                                             )
-                                            if (mark != null) {
-                                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                    if (mark.first) Box(Modifier.size(4.dp).clip(CircleShape).background(extra.income))
-                                                    if (mark.second) Box(Modifier.size(4.dp).clip(CircleShape).background(extra.expense))
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .aspectRatio(1f)
+                                                    .padding(2.dp)
+                                                    .clip(CircleShape)
+                                                    .background(cellBg)
+                                                    .clickable { selectedDay = if (isSelected) null else dayNum },
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                    HisabText(
+                                                        text = if (bnDigits) MoneyMath.toBanglaDigits("$dayNum") else "$dayNum",
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else extra.textPrimary,
+                                                    )
+                                                    if (mark != null) {
+                                                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                            if (mark.first) Box(Modifier.size(4.dp).clip(CircleShape).background(extra.income))
+                                                            if (mark.second) Box(Modifier.size(4.dp).clip(CircleShape).background(extra.expense))
+                                                        }
+                                                    }
                                                 }
                                             }
+                                        } else {
+                                            Spacer(Modifier.weight(1f).aspectRatio(1f))
                                         }
                                     }
-                                } else {
-                                    Spacer(Modifier.weight(1f).aspectRatio(1f))
                                 }
                             }
                         }
@@ -485,12 +569,15 @@ fun LedgerScreen(
                 }
             }
         } else if (sortHigh) {
-            item {
+            item(key = "sorted_high_list") {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = extra.surface,
                     border = if (extra.isDark) null else BorderStroke(1.dp, extra.border),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateItem()
+                        .animateContentSize(HisabMotion.intSizeTween(reduced)),
                 ) {
                     Column {
                         filtered.forEachIndexed { idx, tx ->
@@ -502,12 +589,18 @@ fun LedgerScreen(
                                 category = catsMap[tx.categoryId],
                                 accountName = accMap[tx.accountId]?.name ?: tx.accountId,
                                 toAccountName = tx.toAccountId?.let { accMap[it]?.name },
+                                expanded = expandedTxId == tx.id,
+                                onToggleExpand = {
+                                    expandedTxId = if (expandedTxId == tx.id) null else tx.id
+                                },
                                 isBangla = isBn,
                                 useBanglaDigits = bnDigits,
                                 privacyMasked = masked,
                                 editLabel = s.edit,
                                 duplicateLabel = s.duplicate,
                                 deleteLabel = s.delete,
+                                notesLabel = s.notes,
+                                merchantLabel = s.merchant,
                                 onEdit = { onEditTransaction(tx) },
                                 onDuplicate = { onDuplicateTransaction(tx) },
                                 onDelete = { onDeleteTransaction(tx) },
@@ -522,6 +615,7 @@ fun LedgerScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .animateItem()
                             .padding(top = 6.dp, bottom = 2.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
@@ -545,7 +639,10 @@ fun LedgerScreen(
                         shape = RoundedCornerShape(18.dp),
                         color = extra.surface,
                         border = if (extra.isDark) null else BorderStroke(1.dp, extra.border),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateItem()
+                            .animateContentSize(HisabMotion.intSizeTween(reduced)),
                     ) {
                         Column {
                             group.transactions.forEachIndexed { idx, tx ->
@@ -557,12 +654,18 @@ fun LedgerScreen(
                                     category = catsMap[tx.categoryId],
                                     accountName = accMap[tx.accountId]?.name ?: tx.accountId,
                                     toAccountName = tx.toAccountId?.let { accMap[it]?.name },
+                                    expanded = expandedTxId == tx.id,
+                                    onToggleExpand = {
+                                        expandedTxId = if (expandedTxId == tx.id) null else tx.id
+                                    },
                                     isBangla = isBn,
                                     useBanglaDigits = bnDigits,
                                     privacyMasked = masked,
                                     editLabel = s.edit,
                                     duplicateLabel = s.duplicate,
                                     deleteLabel = s.delete,
+                                    notesLabel = s.notes,
+                                    merchantLabel = s.merchant,
                                     onEdit = { onEditTransaction(tx) },
                                     onDuplicate = { onDuplicateTransaction(tx) },
                                     onDelete = { onDeleteTransaction(tx) },
@@ -582,60 +685,127 @@ private fun LedgerOverflowRow(
     category: CategoryEntity?,
     accountName: String,
     toAccountName: String?,
+    expanded: Boolean,
+    onToggleExpand: () -> Unit,
     isBangla: Boolean,
     useBanglaDigits: Boolean,
     privacyMasked: Boolean,
     editLabel: String,
     duplicateLabel: String,
     deleteLabel: String,
+    notesLabel: String,
+    merchantLabel: String,
     onEdit: () -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val extra = LocalHisabExtraColors.current
+    val reduced = LocalReducedMotion.current
     var menuOpen by remember { mutableStateOf(false) }
 
-    TransactionRowCard(
-        tx = tx,
-        category = category,
-        accountName = accountName,
-        toAccountName = toAccountName,
-        isBangla = isBangla,
-        useBanglaDigits = useBanglaDigits,
-        privacyMasked = privacyMasked,
-        onClick = onEdit,
-        trailingAccessory = {
-            Box {
-                IconButton(onClick = { menuOpen = true }) {
-                    Icon(
-                        imageVector = Icons.Outlined.MoreVert,
-                        contentDescription = editLabel,
-                        tint = extra.textSecondary,
-                        modifier = Modifier.size(20.dp),
-                    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("ledger_row_${tx.id}"),
+    ) {
+        TransactionRowCard(
+            tx = tx,
+            category = category,
+            accountName = accountName,
+            toAccountName = toAccountName,
+            isBangla = isBangla,
+            useBanglaDigits = useBanglaDigits,
+            privacyMasked = privacyMasked,
+            onClick = onToggleExpand,
+            trailingAccessory = {
+                Box {
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(
+                            imageVector = Icons.Outlined.MoreVert,
+                            contentDescription = editLabel,
+                            tint = extra.textSecondary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = menuOpen,
+                        onDismissRequest = { menuOpen = false },
+                        containerColor = extra.elevated,
+                    ) {
+                        DropdownMenuItem(
+                            text = { HisabText(editLabel, style = MaterialTheme.typography.bodyMedium) },
+                            leadingIcon = { Icon(Icons.Outlined.Edit, null, modifier = Modifier.size(18.dp)) },
+                            onClick = { menuOpen = false; onEdit() },
+                        )
+                        DropdownMenuItem(
+                            text = { HisabText(duplicateLabel, style = MaterialTheme.typography.bodyMedium) },
+                            leadingIcon = { Icon(Icons.Outlined.ContentCopy, null, modifier = Modifier.size(18.dp)) },
+                            onClick = { menuOpen = false; onDuplicate() },
+                        )
+                        DropdownMenuItem(
+                            text = { HisabText(deleteLabel, style = MaterialTheme.typography.bodyMedium, color = extra.expense) },
+                            leadingIcon = { Icon(Icons.Outlined.DeleteOutline, null, tint = extra.expense, modifier = Modifier.size(18.dp)) },
+                            onClick = { menuOpen = false; onDelete() },
+                        )
+                    }
                 }
-                DropdownMenu(
-                    expanded = menuOpen,
-                    onDismissRequest = { menuOpen = false },
-                    containerColor = extra.elevated,
-                ) {
-                    DropdownMenuItem(
-                        text = { HisabText(editLabel, style = MaterialTheme.typography.bodyMedium) },
-                        leadingIcon = { Icon(Icons.Outlined.Edit, null, modifier = Modifier.size(18.dp)) },
-                        onClick = { menuOpen = false; onEdit() },
-                    )
-                    DropdownMenuItem(
-                        text = { HisabText(duplicateLabel, style = MaterialTheme.typography.bodyMedium) },
-                        leadingIcon = { Icon(Icons.Outlined.ContentCopy, null, modifier = Modifier.size(18.dp)) },
-                        onClick = { menuOpen = false; onDuplicate() },
-                    )
-                    DropdownMenuItem(
-                        text = { HisabText(deleteLabel, style = MaterialTheme.typography.bodyMedium, color = extra.expense) },
-                        leadingIcon = { Icon(Icons.Outlined.DeleteOutline, null, tint = extra.expense, modifier = Modifier.size(18.dp)) },
-                        onClick = { menuOpen = false; onDelete() },
-                    )
+            },
+        )
+
+        AnimatedVisibility(
+            visible = expanded,
+            enter = HisabMotion.expandableEnter(reduced),
+            exit = HisabMotion.expandableExit(reduced),
+        ) {
+            Surface(
+                color = extra.subtleSurface.copy(alpha = 0.72f),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                    .testTag("ledger_expanded_${tx.id}"),
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (tx.merchant.isNotBlank()) {
+                        HisabText(
+                            text = "$merchantLabel: ${tx.merchant}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = extra.textPrimary,
+                        )
+                    }
+                    if (tx.notes.isNotBlank()) {
+                        HisabText(
+                            text = "$notesLabel: ${tx.notes}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = extra.textSecondary,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        HisabTertiaryButton(
+                            text = editLabel,
+                            icon = Icons.Outlined.Edit,
+                            onClick = onEdit,
+                            modifier = Modifier.weight(1f),
+                        )
+                        HisabTertiaryButton(
+                            text = duplicateLabel,
+                            icon = Icons.Outlined.ContentCopy,
+                            onClick = onDuplicate,
+                            modifier = Modifier.weight(1f),
+                        )
+                        HisabTertiaryButton(
+                            text = deleteLabel,
+                            icon = Icons.Outlined.DeleteOutline,
+                            color = extra.expense,
+                            onClick = onDelete,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
-        },
-    )
+        }
+    }
 }

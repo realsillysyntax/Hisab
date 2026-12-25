@@ -25,6 +25,8 @@ data class UserPreferences(
     val useBanglaDigits: Boolean = false,
     val privacyMode: Boolean = false,
     val zeroBasedBudgeting: Boolean = false,
+    val reducedMotion: Boolean = false,
+    val biometricLockEnabled: Boolean = false,
     val pinHash: String? = null,
     val pinSalt: String? = null,
     val lastUsedAccountId: String? = null,
@@ -44,6 +46,8 @@ class PreferencesRepository(private val context: Context) {
         val BANGLA_DIGITS = booleanPreferencesKey("bangla_digits")
         val PRIVACY_MODE = booleanPreferencesKey("privacy_mode")
         val ZERO_BASED = booleanPreferencesKey("zero_based")
+        val REDUCED_MOTION = booleanPreferencesKey("reduced_motion")
+        val BIOMETRIC_LOCK = booleanPreferencesKey("biometric_lock")
         val PIN_HASH = stringPreferencesKey("pin_hash")
         val PIN_SALT = stringPreferencesKey("pin_salt")
         val LAST_ACCOUNT = stringPreferencesKey("last_account_id")
@@ -64,6 +68,8 @@ class PreferencesRepository(private val context: Context) {
             useBanglaDigits = prefs[Keys.BANGLA_DIGITS] ?: (lang == AppLanguage.BN),
             privacyMode = prefs[Keys.PRIVACY_MODE] ?: false,
             zeroBasedBudgeting = prefs[Keys.ZERO_BASED] ?: false,
+            reducedMotion = prefs[Keys.REDUCED_MOTION] ?: false,
+            biometricLockEnabled = prefs[Keys.BIOMETRIC_LOCK] ?: false,
             pinHash = prefs[Keys.PIN_HASH],
             pinSalt = prefs[Keys.PIN_SALT],
             lastUsedAccountId = prefs[Keys.LAST_ACCOUNT],
@@ -100,6 +106,14 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setZeroBasedBudgeting(enabled: Boolean) {
         context.hisabPrefsStore.edit { it[Keys.ZERO_BASED] = enabled }
+    }
+
+    suspend fun setReducedMotion(enabled: Boolean) {
+        context.hisabPrefsStore.edit { it[Keys.REDUCED_MOTION] = enabled }
+    }
+
+    suspend fun setBiometricLock(enabled: Boolean) {
+        context.hisabPrefsStore.edit { it[Keys.BIOMETRIC_LOCK] = enabled }
     }
 
     suspend fun rememberLastEntryDefaults(accountId: String, categoryId: String?) {

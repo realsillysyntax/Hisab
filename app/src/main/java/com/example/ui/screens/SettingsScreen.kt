@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.DeleteForever
+import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.UploadFile
@@ -67,6 +68,8 @@ import com.example.ui.components.HisabTertiaryButton
 import com.example.ui.components.HisabText
 import com.example.ui.components.MoneyText
 import com.example.ui.components.accountIconFor
+import com.example.ui.security.BiometricAvailability
+import com.example.ui.security.BiometricLockHelper
 import com.example.ui.theme.AccentPreset
 import com.example.ui.theme.HisabSpacing
 import com.example.ui.theme.LocalHisabExtraColors
@@ -86,6 +89,7 @@ fun SettingsScreen(
     onAccentChange: (AccentPreset) -> Unit,
     onBanglaDigitsChange: (Boolean) -> Unit,
     onPrivacyModeChange: (Boolean) -> Unit,
+    onBiometricLockChange: (Boolean) -> Unit = {},
     onSetPin: (String) -> Unit,
     onRemovePin: () -> Unit,
     onSaveAccount: (AccountEntity) -> Unit,
@@ -106,6 +110,7 @@ fun SettingsScreen(
 
     var isSigningIn by remember { mutableStateOf(false) }
     var authError by remember { mutableStateOf<String?>(null) }
+    var biometricNote by remember { mutableStateOf<String?>(null) }
     var showPinDialog by remember { mutableStateOf(false) }
     var showAccountDialog by remember { mutableStateOf(false) }
     var showCsvDialog by remember { mutableStateOf(false) }
@@ -302,6 +307,76 @@ fun SettingsScreen(
                             color = extra.expense,
                         )
                     }
+                }
+                Spacer(Modifier.height(14.dp))
+                HorizontalDivider(color = extra.border.copy(alpha = 0.55f))
+                Spacer(Modifier.height(12.dp))
+                val bioAvailability = remember(context) { BiometricLockHelper.checkAvailability(context) }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f).padding(end = 10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Fingerprint,
+                            contentDescription = s.biometricLock,
+                            tint = extra.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            HisabText(s.biometricLock, style = MaterialTheme.typography.bodyMedium, color = extra.textPrimary)
+                            HisabText(
+                                text = when (bioAvailability) {
+                                    BiometricAvailability.AVAILABLE -> s.biometricLockDesc
+                                    BiometricAvailability.NONE_ENROLLED -> s.biometricNotEnrolled
+                                    BiometricAvailability.UNAVAILABLE -> s.biometricUnavailable
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = extra.textSecondary,
+                            )
+                        }
+                    }
+                    Switch(
+                        checked = state.prefs.biometricLockEnabled,
+                        onCheckedChange = { wantEnabled ->
+                            biometricNote = null
+                            if (!wantEnabled) {
+                                onBiometricLockChange(false)
+                            } else {
+                                when (BiometricLockHelper.checkAvailability(context)) {
+                                    BiometricAvailability.AVAILABLE -> {
+                                        BiometricLockHelper.authenticate(
+                                            context = context,
+                                            title = s.biometricLock,
+                                            subtitle = s.biometricPromptSubtitle,
+                                            negativeButtonText = s.cancel,
+                                            allowDeviceCredentialFallback = false,
+                                            onSuccess = { onBiometricLockChange(true) },
+                                            onError = { err -> biometricNote = err },
+                                            onCancelled = {},
+                                        )
+                                    }
+                                    BiometricAvailability.NONE_ENROLLED -> {
+                                        biometricNote = s.biometricNotEnrolled
+                                        BiometricLockHelper.launchEnrollmentSettings(context)
+                                    }
+                                    BiometricAvailability.UNAVAILABLE -> {
+                                        biometricNote = s.biometricUnavailable
+                                    }
+                                }
+                            }
+                        },
+                        modifier = Modifier.testTag("biometric_lock_switch"),
+                    )
+                }
+                biometricNote?.let { note ->
+                    Spacer(Modifier.height(6.dp))
+                    HisabText(note, style = MaterialTheme.typography.bodySmall, color = extra.expense)
                 }
             }
         }

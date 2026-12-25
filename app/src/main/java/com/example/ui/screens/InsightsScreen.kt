@@ -1,6 +1,12 @@
 package com.example.ui.screens
 
 import android.content.Intent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -34,6 +40,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -50,6 +58,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -65,8 +74,11 @@ import com.example.ui.components.HisabCard
 import com.example.ui.components.HisabPrimaryButton
 import com.example.ui.components.HisabText
 import com.example.ui.components.MoneyText
+import com.example.ui.components.rememberPressScale
+import com.example.ui.theme.HisabMotion
 import com.example.ui.theme.HisabSpacing
 import com.example.ui.theme.LocalHisabExtraColors
+import com.example.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -89,6 +101,7 @@ fun InsightsScreen(
 ) {
     val s = state.strings
     val extra = LocalHisabExtraColors.current
+    val reduced = LocalReducedMotion.current
     val cur = state.prefs.defaultCurrency
     val bnDigits = state.prefs.useBanglaDigits
     val masked = state.prefs.privacyMode
@@ -214,10 +227,37 @@ fun InsightsScreen(
                 }
             }
         } else {
-            // 1. Income vs Expense + Previous Period Delta
+            // 1. Income vs Expense + Previous Period Delta (animated bars)
             item {
                 val net = tfIncomeMinor - tfExpenseMinor
                 val maxVal = maxOf(tfIncomeMinor, tfExpenseMinor, 1L).toFloat()
+                val targetIncRatio = if (tfIncomeMinor > 0L) (tfIncomeMinor.toFloat() / maxVal).coerceIn(0.03f, 1f) else 0f
+                val targetExpRatio = if (tfExpenseMinor > 0L) (tfExpenseMinor.toFloat() / maxVal).coerceIn(0.03f, 1f) else 0f
+                val barReveal = remember { Animatable(if (reduced) 1f else 0f) }
+                LaunchedEffect(timeframe, reduced) {
+                    if (reduced) {
+                        barReveal.snapTo(1f)
+                    } else {
+                        barReveal.snapTo(0.05f)
+                        barReveal.animateTo(1f, HisabMotion.chartTween(reduced = false))
+                    }
+                }
+                val animIncRatio by animateFloatAsState(
+                    targetValue = targetIncRatio * barReveal.value,
+                    animationSpec = HisabMotion.chartTween(reduced),
+                    label = "inc_bar_ratio",
+                )
+                val animExpRatio by animateFloatAsState(
+                    targetValue = targetExpRatio * barReveal.value,
+                    animationSpec = HisabMotion.chartTween(reduced),
+                    label = "exp_bar_ratio",
+                )
+                val netColor by animateColorAsState(
+                    targetValue = if (net >= 0) extra.income else extra.expense,
+                    animationSpec = HisabMotion.smallStateTween(reduced),
+                    label = "insights_net_color",
+                )
+
                 HisabCard {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -244,8 +284,8 @@ fun InsightsScreen(
                     }
                     Spacer(Modifier.height(14.dp))
                     Canvas(modifier = Modifier.fillMaxWidth().height(64.dp)) {
-                        val incW = if (tfIncomeMinor > 0L) ((tfIncomeMinor.toFloat() / maxVal) * size.width).coerceAtLeast(10.dp.toPx()) else 0f
-                        val expW = if (tfExpenseMinor > 0L) ((tfExpenseMinor.toFloat() / maxVal) * size.width).coerceAtLeast(10.dp.toPx()) else 0f
+                        val incW = if (animIncRatio > 0f) (animIncRatio * size.width).coerceAtLeast(10.dp.toPx()) else 0f
+                        val expW = if (animExpRatio > 0f) (animExpRatio * size.width).coerceAtLeast(10.dp.toPx()) else 0f
                         drawRoundRect(
                             color = extra.subtleSurface,
                             topLeft = Offset(0f, 4.dp.toPx()),
@@ -289,7 +329,7 @@ fun InsightsScreen(
                             HisabText(s.netFlow, style = MaterialTheme.typography.labelSmall, color = extra.textSecondary)
                             MoneyText(
                                 MoneyMath.formatMoney(net, cur, bnDigits, showPlus = true, privacyMasked = masked),
-                                color = if (net >= 0) extra.income else extra.expense,
+                                color = netColor,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -298,7 +338,7 @@ fun InsightsScreen(
                 }
             }
 
-            // 2. Interactive Spending Trend Line + Y-Axis Scale
+            // 2. Interactive Spending Trend Line + Y-Axis Scale + Animated Curve Draw
             val maxBucket = trendPoints.maxOfOrNull { it.second } ?: 0L
             if (maxBucket > 0L) {
                 item {
@@ -306,6 +346,15 @@ fun InsightsScreen(
                     val fillTop = extra.primary.copy(alpha = 0.22f)
                     val gridColor = extra.border.copy(alpha = 0.65f)
                     val activeIdx = selectedTrendIdx
+                    val trendReveal = remember { Animatable(if (reduced) 1f else 0f) }
+                    LaunchedEffect(timeframe, maxBucket, reduced) {
+                        if (reduced) {
+                            trendReveal.snapTo(1f)
+                        } else {
+                            trendReveal.snapTo(0.05f)
+                            trendReveal.animateTo(1f, HisabMotion.chartTween(reduced = false))
+                        }
+                    }
 
                     HisabCard {
                         Row(
@@ -313,22 +362,29 @@ fun InsightsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 HisabText(s.spendingTrend, style = MaterialTheme.typography.titleMedium, color = extra.textPrimary)
                                 HisabText(s.tapPointInspect, style = MaterialTheme.typography.labelSmall, color = extra.textSecondary)
                             }
-                            if (activeIdx != null && activeIdx in trendPoints.indices) {
-                                val (lbl, amt) = trendPoints[activeIdx]
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = extra.primarySoft,
-                                ) {
-                                    MoneyText(
-                                        text = "${if (bnDigits) MoneyMath.toBanglaDigits(lbl) else lbl}: ${MoneyMath.formatMoney(amt, cur, bnDigits, privacyMasked = masked)}",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = extra.primary,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    )
+                            AnimatedContent(
+                                targetState = activeIdx?.takeIf { it in trendPoints.indices },
+                                transitionSpec = { HisabMotion.tabCrossfade(reduced) },
+                                label = "trend_tooltip_anim",
+                            ) { selIdx ->
+                                if (selIdx != null) {
+                                    val (lbl, amt) = trendPoints[selIdx]
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = extra.primarySoft,
+                                        modifier = Modifier.testTag("trend_tooltip"),
+                                    ) {
+                                        MoneyText(
+                                            text = "${if (bnDigits) MoneyMath.toBanglaDigits(lbl) else lbl}: ${MoneyMath.formatMoney(amt, cur, bnDigits, privacyMasked = masked)}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = extra.primary,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -375,39 +431,41 @@ fun InsightsScreen(
                                     val y = padY + usableH * (1f - (amt.toFloat() / maxBucket.toFloat()).coerceIn(0f, 1f))
                                     Offset(x, y)
                                 }
-                                if (pts.size >= 2) {
-                                    val linePath = Path().apply {
-                                        moveTo(pts.first().x, pts.first().y)
-                                        for (i in 1 until pts.size) {
-                                            val prev = pts[i - 1]
-                                            val curPt = pts[i]
-                                            val midX = (prev.x + curPt.x) / 2f
-                                            cubicTo(midX, prev.y, midX, curPt.y, curPt.x, curPt.y)
+                                clipRect(right = size.width * trendReveal.value) {
+                                    if (pts.size >= 2) {
+                                        val linePath = Path().apply {
+                                            moveTo(pts.first().x, pts.first().y)
+                                            for (i in 1 until pts.size) {
+                                                val prev = pts[i - 1]
+                                                val curPt = pts[i]
+                                                val midX = (prev.x + curPt.x) / 2f
+                                                cubicTo(midX, prev.y, midX, curPt.y, curPt.x, curPt.y)
+                                            }
                                         }
+                                        val fillPath = Path().apply {
+                                            addPath(linePath)
+                                            lineTo(pts.last().x, padY + usableH)
+                                            lineTo(pts.first().x, padY + usableH)
+                                            close()
+                                        }
+                                        drawPath(
+                                            path = fillPath,
+                                            brush = Brush.verticalGradient(listOf(fillTop, Color.Transparent)),
+                                        )
+                                        drawPath(
+                                            path = linePath,
+                                            color = lineColor,
+                                            style = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round),
+                                        )
                                     }
-                                    val fillPath = Path().apply {
-                                        addPath(linePath)
-                                        lineTo(pts.last().x, padY + usableH)
-                                        lineTo(pts.first().x, padY + usableH)
-                                        close()
+                                    pts.forEachIndexed { idx, p ->
+                                        val isSel = activeIdx == idx
+                                        drawCircle(
+                                            color = if (isSel) extra.expense else lineColor,
+                                            radius = if (isSel) 6.dp.toPx() else 4.dp.toPx(),
+                                            center = p,
+                                        )
                                     }
-                                    drawPath(
-                                        path = fillPath,
-                                        brush = Brush.verticalGradient(listOf(fillTop, Color.Transparent)),
-                                    )
-                                    drawPath(
-                                        path = linePath,
-                                        color = lineColor,
-                                        style = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round),
-                                    )
-                                }
-                                pts.forEachIndexed { idx, p ->
-                                    val isSel = activeIdx == idx
-                                    drawCircle(
-                                        color = if (isSel) extra.expense else lineColor,
-                                        radius = if (isSel) 6.dp.toPx() else 4.dp.toPx(),
-                                        center = p,
-                                    )
                                 }
                             }
                         }
@@ -415,12 +473,18 @@ fun InsightsScreen(
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             trendPoints.forEachIndexed { idx, (lbl, _) ->
                                 val isSel = activeIdx == idx
+                                val chipBg by animateColorAsState(
+                                    targetValue = if (isSel) extra.primarySoft else Color.Transparent,
+                                    animationSpec = HisabMotion.fastTween(reduced),
+                                    label = "trend_chip_bg",
+                                )
                                 Box(
                                     modifier = Modifier
-                                        .defaultMinSize(minWidth = 44.dp, minHeight = 36.dp)
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(if (isSel) extra.primarySoft else Color.Transparent)
-                                        .clickable { selectedTrendIdx = if (isSel) null else idx },
+                                        .background(chipBg)
+                                        .clickable { selectedTrendIdx = if (isSel) null else idx }
+                                        .testTag("trend_point_$idx"),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     HisabText(
@@ -436,10 +500,28 @@ fun InsightsScreen(
                 }
             }
 
-            // 3. Category Breakdown Donut + Interactive Rows
+            // 3. Category Breakdown Donut + Interactive Rows + Animated Sweep & Tooltip
             if (catTotals.isNotEmpty()) {
                 item {
                     val total = catTotals.sumOf { it.second.second }.coerceAtLeast(1L).toFloat()
+                    val donutSweepReveal = remember { Animatable(if (reduced) 1f else 0f) }
+                    LaunchedEffect(timeframe, catTotals.size, reduced) {
+                        if (reduced) {
+                            donutSweepReveal.snapTo(1f)
+                        } else {
+                            donutSweepReveal.snapTo(0.05f)
+                            donutSweepReveal.animateTo(1f, HisabMotion.chartTween(reduced = false))
+                        }
+                    }
+                    val animatedStrokes = catTotals.map { (catId, _, _) ->
+                        val isSel = selectedCatId == catId
+                        animateDpAsState(
+                            targetValue = if (isSel) 20.dp else 14.dp,
+                            animationSpec = HisabMotion.smallStateTween(reduced),
+                            label = "donut_stroke_$catId",
+                        ).value
+                    }
+
                     HisabCard {
                         HisabText(s.categoryBreakdown, style = MaterialTheme.typography.titleMedium, color = extra.textPrimary)
                         Spacer(Modifier.height(2.dp))
@@ -449,15 +531,15 @@ fun InsightsScreen(
                             Box(Modifier.size(124.dp), contentAlignment = Alignment.Center) {
                                 Canvas(Modifier.fillMaxSize().padding(8.dp)) {
                                     var start = -90f
-                                    catTotals.forEach { (catId, triple, _) ->
-                                        val sweep = (triple.second / total) * 360f
-                                        val isSel = selectedCatId == catId
+                                    catTotals.forEachIndexed { index, (_, triple, _) ->
+                                        val sweep = (triple.second / total) * 360f * donutSweepReveal.value
+                                        val strokeWidthDp = animatedStrokes.getOrElse(index) { 14.dp }
                                         drawArc(
                                             color = triple.third,
                                             startAngle = start,
                                             sweepAngle = (sweep - 2f).coerceAtLeast(2f),
                                             useCenter = false,
-                                            style = Stroke(width = if (isSel) 20.dp.toPx() else 14.dp.toPx(), cap = StrokeCap.Butt),
+                                            style = Stroke(width = strokeWidthDp.toPx(), cap = StrokeCap.Butt),
                                         )
                                         start += sweep
                                     }
@@ -475,13 +557,19 @@ fun InsightsScreen(
                                     val (name, amt, color) = triple
                                     val pct = ((amt * 100L) / total.toLong()).toInt()
                                     val isSel = selectedCatId == catId
+                                    val rowBg by animateColorAsState(
+                                        targetValue = if (isSel) extra.primarySoft else Color.Transparent,
+                                        animationSpec = HisabMotion.smallStateTween(reduced),
+                                        label = "cat_row_bg",
+                                    )
                                     Surface(
                                         shape = RoundedCornerShape(10.dp),
-                                        color = if (isSel) extra.primarySoft else Color.Transparent,
+                                        color = rowBg,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(10.dp))
-                                            .clickable { selectedCatId = if (isSel) null else catId },
+                                            .clickable { selectedCatId = if (isSel) null else catId }
+                                            .testTag("cat_breakdown_row_$catId"),
                                     ) {
                                         Row(
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
@@ -510,26 +598,34 @@ fun InsightsScreen(
                                 }
                             }
                         }
-                        selectedCatId?.let { chosenId ->
-                            val found = catTotals.firstOrNull { it.first == chosenId }
-                            if (found != null) {
-                                Spacer(Modifier.height(12.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = extra.subtleSurface,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(12.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
+                        val foundCat = selectedCatId?.let { chosenId -> catTotals.firstOrNull { it.first == chosenId } }
+                        AnimatedVisibility(
+                            visible = foundCat != null,
+                            enter = HisabMotion.expandableEnter(reduced),
+                            exit = HisabMotion.expandableExit(reduced),
+                        ) {
+                            foundCat?.let { found ->
+                                Column {
+                                    Spacer(Modifier.height(12.dp))
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = extra.subtleSurface,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("donut_selected_detail"),
                                     ) {
-                                        HisabText("${found.second.first} (${found.third})", style = MaterialTheme.typography.titleSmall)
-                                        MoneyText(
-                                            MoneyMath.formatMoney(found.second.second, cur, bnDigits, privacyMasked = masked),
-                                            color = extra.primary,
-                                            style = MaterialTheme.typography.titleSmall,
-                                        )
+                                        Row(
+                                            modifier = Modifier.padding(12.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            HisabText("${found.second.first} (${found.third})", style = MaterialTheme.typography.titleSmall)
+                                            MoneyText(
+                                                MoneyMath.formatMoney(found.second.second, cur, bnDigits, privacyMasked = masked),
+                                                color = extra.primary,
+                                                style = MaterialTheme.typography.titleSmall,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -570,7 +666,7 @@ fun InsightsScreen(
                 }
             }
 
-            // 5. Account Distribution
+            // 5. Account Distribution (animated progress bars)
             val liquidAccounts = state.accounts.filter { !it.archived && it.accountType != "CREDIT_CARD" }
             val totalPositive = liquidAccounts.sumOf { (state.accountBalances[it.id] ?: 0L).coerceAtLeast(0L) }
             if (liquidAccounts.isNotEmpty() && totalPositive > 0L) {
@@ -580,7 +676,12 @@ fun InsightsScreen(
                         Spacer(Modifier.height(12.dp))
                         liquidAccounts.forEach { acc ->
                             val bal = (state.accountBalances[acc.id] ?: 0L).coerceAtLeast(0L)
-                            val ratio = (bal.toFloat() / totalPositive.toFloat()).coerceIn(0f, 1f)
+                            val targetRatio = (bal.toFloat() / totalPositive.toFloat()).coerceIn(0f, 1f)
+                            val animatedRatio by animateFloatAsState(
+                                targetValue = targetRatio,
+                                animationSpec = HisabMotion.chartTween(reduced),
+                                label = "acc_dist_${acc.id}",
+                            )
                             Column(modifier = Modifier.padding(vertical = 6.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     HisabText(acc.name, style = MaterialTheme.typography.bodySmall, color = extra.textPrimary)
@@ -591,7 +692,7 @@ fun InsightsScreen(
                                 }
                                 Spacer(Modifier.height(5.dp))
                                 LinearProgressIndicator(
-                                    progress = { ratio },
+                                    progress = { animatedRatio },
                                     modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
                                     color = extra.primary,
                                     trackColor = extra.subtleSurface,
@@ -651,13 +752,16 @@ fun InsightsScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(10.dp))
+                val (splitInteraction, splitScale) = rememberPressScale(targetScale = HisabMotion.PRESS_SCALE_CARD)
                 Surface(
                     onClick = onOpenSplitter,
+                    interactionSource = splitInteraction,
                     shape = RoundedCornerShape(14.dp),
                     color = extra.subtleSurface,
                     border = BorderStroke(1.dp, extra.border),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .scale(splitScale)
                         .testTag("open_splitter_button"),
                 ) {
                     Row(

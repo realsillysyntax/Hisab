@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -39,9 +42,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,10 +52,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -72,8 +77,11 @@ import com.example.ui.components.HisabText
 import com.example.ui.components.MoneyText
 import com.example.ui.components.TransactionRowCard
 import com.example.ui.components.accountIconFor
+import com.example.ui.components.rememberPressScale
+import com.example.ui.theme.HisabMotion
 import com.example.ui.theme.HisabSpacing
 import com.example.ui.theme.LocalHisabExtraColors
+import com.example.ui.theme.LocalReducedMotion
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -97,6 +105,7 @@ fun HomeDashboardScreen(
 ) {
     val s = state.strings
     val extra = LocalHisabExtraColors.current
+    val reduced = LocalReducedMotion.current
     val cur = state.prefs.defaultCurrency
     val bnDigits = state.prefs.useBanglaDigits
     val masked = state.prefs.privacyMode
@@ -104,6 +113,15 @@ fun HomeDashboardScreen(
 
     var showSafeDialog by remember { mutableStateOf(false) }
     var showNotificationsDialog by remember { mutableStateOf(false) }
+
+    val heroReveal = remember { Animatable(if (reduced) 1f else 0f) }
+    LaunchedEffect(reduced) {
+        if (reduced) {
+            heroReveal.snapTo(1f)
+        } else if (heroReveal.value < 1f) {
+            heroReveal.animateTo(1f, HisabMotion.enterTween(HisabMotion.ENTRANCE_MS, reduced = false))
+        }
+    }
 
     val catsMap = remember(state.categories) { state.categories.associateBy { it.id } }
     val accMap = remember(state.accounts) { state.accounts.associateBy { it.id } }
@@ -263,9 +281,20 @@ fun HomeDashboardScreen(
         // 2. Restrained Editorial Balance Overview (no garish blue gradient or studio watermark)
         item {
             val netFlow = state.monthIncomeMinor - state.monthExpenseMinor
+            val netColor by animateColorAsState(
+                targetValue = if (netFlow >= 0) extra.income else extra.expense,
+                animationSpec = HisabMotion.smallStateTween(reduced),
+                label = "net_flow_color",
+            )
+            val (safeInteraction, safeScale) = rememberPressScale(targetScale = HisabMotion.PRESS_SCALE_CARD)
+
             HisabCard(
                 elevated = false,
                 contentPadding = 20.dp,
+                modifier = Modifier.graphicsLayer {
+                    alpha = heroReveal.value
+                    translationY = (1f - heroReveal.value) * 14f
+                },
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -286,10 +315,12 @@ fun HomeDashboardScreen(
                     }
                     Surface(
                         onClick = { showSafeDialog = true },
+                        interactionSource = safeInteraction,
                         shape = RoundedCornerShape(10.dp),
                         color = extra.primarySoft,
                         modifier = Modifier
                             .defaultMinSize(minHeight = 36.dp)
+                            .scale(safeScale)
                             .testTag("safe_to_spend_pill"),
                     ) {
                         Row(
@@ -350,7 +381,7 @@ fun HomeDashboardScreen(
                     EditorialMetricItem(
                         label = s.netFlow,
                         value = MoneyMath.formatMoney(netFlow, cur, bnDigits, showPlus = true, privacyMasked = masked),
-                        color = if (netFlow >= 0) extra.income else extra.expense,
+                        color = netColor,
                         modifier = Modifier.weight(1f),
                         alignEnd = true,
                     )
@@ -426,12 +457,17 @@ fun HomeDashboardScreen(
                         items(state.accounts.filter { !it.archived }, key = { it.id }) { acc ->
                             val bal = state.accountBalances[acc.id] ?: 0L
                             val isCard = acc.accountType == "CREDIT_CARD"
+                            val (accInteraction, accScale) = rememberPressScale(targetScale = HisabMotion.PRESS_SCALE_CARD)
                             Surface(
                                 onClick = onOpenAccounts,
+                                interactionSource = accInteraction,
                                 shape = RoundedCornerShape(16.dp),
                                 color = extra.surface,
                                 border = if (extra.isDark) null else BorderStroke(1.dp, extra.border),
-                                modifier = Modifier.width(152.dp),
+                                modifier = Modifier
+                                    .width(152.dp)
+                                    .animateItem()
+                                    .scale(accScale),
                             ) {
                                 Column(modifier = Modifier.padding(14.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -503,6 +539,15 @@ fun HomeDashboardScreen(
                         val primaryBar = extra.primary
                         val todayBar = extra.expense
                         val baselineColor = extra.border
+                        val barReveal = remember { Animatable(if (reduced) 1f else 0f) }
+                        LaunchedEffect(totalWeekMinor, reduced) {
+                            if (reduced) {
+                                barReveal.snapTo(1f)
+                            } else {
+                                barReveal.snapTo(0.05f)
+                                barReveal.animateTo(1f, HisabMotion.chartTween(reduced = false))
+                            }
+                        }
 
                         Canvas(
                             modifier = Modifier
@@ -522,7 +567,7 @@ fun HomeDashboardScreen(
                                 if (amt > 0L) {
                                     val left = idx * slotW + (slotW - barW) / 2f
                                     val ratio = (amt.toFloat() / maxDay.toFloat()).coerceIn(0.08f, 1f)
-                                    val h = size.height * ratio
+                                    val h = size.height * ratio * barReveal.value
                                     drawRoundRect(
                                         color = if (idx == count - 1) todayBar else primaryBar,
                                         topLeft = Offset(left, size.height - h),
@@ -652,7 +697,9 @@ fun HomeDashboardScreen(
                     shape = RoundedCornerShape(18.dp),
                     color = extra.surface,
                     border = if (extra.isDark) null else BorderStroke(1.dp, extra.border),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateContentSize(HisabMotion.intSizeTween(reduced)),
                 ) {
                     Column {
                         recent.forEachIndexed { idx, tx ->
@@ -703,7 +750,9 @@ fun HomeDashboardScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showSafeDialog = false }) { Text(s.close) }
+                TextButton(onClick = { showSafeDialog = false }) {
+                    HisabText(s.close, style = MaterialTheme.typography.labelLarge, color = extra.primary)
+                }
             },
         )
     }
@@ -739,7 +788,9 @@ fun HomeDashboardScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showNotificationsDialog = false }) { Text(s.close) }
+                TextButton(onClick = { showNotificationsDialog = false }) {
+                    HisabText(s.close, style = MaterialTheme.typography.labelLarge, color = extra.primary)
+                }
             },
         )
     }
@@ -786,13 +837,16 @@ private fun PrimaryQuickPill(
     onClick: () -> Unit,
 ) {
     val extra = LocalHisabExtraColors.current
+    val (interaction, scale) = rememberPressScale(targetScale = HisabMotion.PRESS_SCALE_BUTTON)
     Surface(
         onClick = onClick,
+        interactionSource = interaction,
         shape = RoundedCornerShape(16.dp),
         color = extra.surface,
         border = if (extra.isDark) null else BorderStroke(1.dp, extra.border),
         modifier = modifier
             .defaultMinSize(minHeight = 64.dp)
+            .scale(scale)
             .testTag(testTag),
     ) {
         Column(
@@ -830,12 +884,15 @@ private fun SecondaryQuickPill(
     onClick: () -> Unit,
 ) {
     val extra = LocalHisabExtraColors.current
+    val (interaction, scale) = rememberPressScale(targetScale = HisabMotion.PRESS_SCALE_BUTTON)
     Surface(
         onClick = onClick,
+        interactionSource = interaction,
         shape = RoundedCornerShape(14.dp),
         color = extra.subtleSurface,
         modifier = modifier
             .defaultMinSize(minHeight = 48.dp)
+            .scale(scale)
             .testTag(testTag),
     ) {
         Row(

@@ -264,7 +264,8 @@ class HisabViewModel(
             annualRecurringMinor = annualRecurring,
         )
 
-        val pinOk = !prefs.hasPinLock || meta.pinUnlocked
+        val lockRequired = prefs.hasPinLock || prefs.biometricLockEnabled
+        val pinOk = !lockRequired || meta.pinUnlocked
         return HisabUiState(
             prefs = prefs,
             strings = strings,
@@ -343,6 +344,14 @@ class HisabViewModel(
     fun setBanglaDigits(enabled: Boolean) = viewModelScope.launch { prefsRepo.setBanglaDigits(enabled) }
     fun setPrivacyMode(enabled: Boolean) = viewModelScope.launch { prefsRepo.setPrivacyMode(enabled) }
     fun setZeroBased(enabled: Boolean) = viewModelScope.launch { prefsRepo.setZeroBasedBudgeting(enabled) }
+    fun setReducedMotion(enabled: Boolean) = viewModelScope.launch { prefsRepo.setReducedMotion(enabled) }
+
+    fun setBiometricLock(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsRepo.setBiometricLock(enabled)
+            metaState.value = metaState.value.copy(pinUnlocked = true)
+        }
+    }
 
     fun completeOnboarding(guestMode: Boolean, startingAccountType: String) {
         viewModelScope.launch {
@@ -370,6 +379,10 @@ class HisabViewModel(
         val ok = prefsRepo.verifyPin(pin, uiState.value.prefs)
         if (ok) metaState.value = metaState.value.copy(pinUnlocked = true)
         return ok
+    }
+
+    fun unlockWithBiometric() {
+        metaState.value = metaState.value.copy(pinUnlocked = true)
     }
 
     // CRUD
