@@ -1,0 +1,641 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Sort
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FormatListBulleted
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.example.core.MoneyMath
+import com.example.data.local.CategoryEntity
+import com.example.data.local.TransactionEntity
+import com.example.i18n.AppLanguage
+import com.example.ui.HisabUiState
+import com.example.ui.components.BrandedEmptyState
+import com.example.ui.components.EmptyStateKind
+import com.example.ui.components.HisabCard
+import com.example.ui.components.HisabIconActionButton
+import com.example.ui.components.HisabText
+import com.example.ui.components.MoneyText
+import com.example.ui.components.TransactionRowCard
+import com.example.ui.theme.HisabSpacing
+import com.example.ui.theme.LocalHisabExtraColors
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+private data class LedgerDayGroup(
+    val dayKey: Long,
+    val label: String,
+    val netMinor: Long,
+    val transactions: List<TransactionEntity>,
+)
+
+@Composable
+fun LedgerScreen(
+    state: HisabUiState,
+    onEditTransaction: (TransactionEntity) -> Unit,
+    onDeleteTransaction: (TransactionEntity) -> Unit,
+    onDuplicateTransaction: (TransactionEntity) -> Unit,
+    onAddTransaction: () -> Unit = {},
+) {
+    val s = state.strings
+    val extra = LocalHisabExtraColors.current
+    val cur = state.prefs.defaultCurrency
+    val isBn = state.prefs.language == AppLanguage.BN
+    val bnDigits = state.prefs.useBanglaDigits
+    val masked = state.prefs.privacyMode
+
+    var query by remember { mutableStateOf("") }
+    var typeFilter by remember { mutableStateOf("ALL") }
+    var accountFilter by remember { mutableStateOf<String?>(null) }
+    var categoryFilter by remember { mutableStateOf<String?>(null) }
+    var sortHigh by remember { mutableStateOf(false) }
+    var calendarMode by remember { mutableStateOf(false) }
+    var monthOffset by remember { mutableIntStateOf(0) }
+    var selectedDay by remember { mutableStateOf<Int?>(null) }
+
+    val catsMap = remember(state.categories) { state.categories.associateBy { it.id } }
+    val accMap = remember(state.accounts) { state.accounts.associateBy { it.id } }
+
+    val cal = remember(monthOffset) {
+        Calendar.getInstance().apply {
+            set(Calendar.DAY_OF_MONTH, 1)
+            add(Calendar.MONTH, monthOffset)
+        }
+    }
+    val curYear = cal.get(Calendar.YEAR)
+    val curMonth = cal.get(Calendar.MONTH)
+    val monthLabel = remember(curYear, curMonth, isBn) {
+        SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(cal.time)
+    }
+
+    val filtered = remember(
+        state.transactions,
+        query,
+        typeFilter,
+        accountFilter,
+        categoryFilter,
+        sortHigh,
+        calendarMode,
+        selectedDay,
+        curYear,
+        curMonth,
+    ) {
+        val base = state.transactions.filter { tx ->
+            val typeOk = when (typeFilter) {
+                "ALL" -> true
+                "EXPENSE" -> tx.txType == "EXPENSE"
+                "INCOME" -> tx.txType in listOf("INCOME", "REFUND")
+                "TRANSFER" -> tx.txType in listOf("TRANSFER", "CREDIT_CARD_PAYMENT")
+                else -> true
+            }
+            val accOk = accountFilter == null || tx.accountId == accountFilter || tx.toAccountId == accountFilter
+            val catOk = categoryFilter == null || tx.categoryId == categoryFilter
+            val q = query.trim().lowercase()
+            val cat = catsMap[tx.categoryId]
+            val qOk = q.isEmpty() ||
+                tx.description.lowercase().contains(q) ||
+                tx.merchant.lowercase().contains(q) ||
+                tx.notes.lowercase().contains(q) ||
+                (cat?.nameEn?.lowercase()?.contains(q) == true) ||
+                (cat?.nameBn?.contains(q) == true)
+            val dateOk = if (calendarMode && selectedDay != null) {
+                val tc = Calendar.getInstance().apply { timeInMillis = tx.txTimestampMillis }
+                tc.get(Calendar.YEAR) == curYear && tc.get(Calendar.MONTH) == curMonth && tc.get(Calendar.DAY_OF_MONTH) == selectedDay
+            } else true
+            typeOk && accOk && catOk && qOk && dateOk
+        }
+        if (sortHigh) base.sortedByDescending { it.reportingAmountMinor } else base.sortedByDescending { it.txTimestampMillis }
+    }
+
+    val hasFilters = query.isNotBlank() || typeFilter != "ALL" || accountFilter != null || categoryFilter != null || selectedDay != null
+
+    val filteredIncomeMinor = remember(filtered) {
+        filtered.filter { it.txType in listOf("INCOME", "REFUND") }.sumOf { it.reportingAmountMinor }
+    }
+    val filteredExpenseMinor = remember(filtered) {
+        filtered.filter { it.txType == "EXPENSE" }.sumOf { it.reportingAmountMinor }
+    }
+
+    val dayGroups = remember(filtered, sortHigh, isBn, bnDigits, s.today, s.yesterday) {
+        if (sortHigh) return@remember emptyList<LedgerDayGroup>()
+        val todayStart = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val yesterdayStart = todayStart - 24L * 60 * 60 * 1000
+        val fmt = SimpleDateFormat("EEE, dd MMM yyyy", Locale.getDefault())
+
+        filtered.groupBy { tx ->
+            val tc = Calendar.getInstance().apply {
+                timeInMillis = tx.txTimestampMillis
+                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            }
+            tc.timeInMillis
+        }.entries.sortedByDescending { it.key }.map { (dayKey, list) ->
+            val label = when (dayKey) {
+                todayStart -> s.today
+                yesterdayStart -> s.yesterday
+                else -> fmt.format(Date(dayKey)).let { if (bnDigits) MoneyMath.toBanglaDigits(it) else it }
+            }
+            val inc = list.filter { it.txType in listOf("INCOME", "REFUND") }.sumOf { it.reportingAmountMinor }
+            val exp = list.filter { it.txType == "EXPENSE" }.sumOf { it.reportingAmountMinor }
+            LedgerDayGroup(dayKey = dayKey, label = label, netMinor = inc - exp, transactions = list)
+        }
+    }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(extra.background),
+        contentPadding = PaddingValues(
+            start = HisabSpacing.screenHorizontal,
+            end = HisabSpacing.screenHorizontal,
+            top = 16.dp,
+            bottom = 104.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        // Editorial Header
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                HisabText(s.navLedger, style = MaterialTheme.typography.headlineLarge, color = extra.textPrimary)
+                Row {
+                    HisabIconActionButton(
+                        icon = Icons.AutoMirrored.Outlined.Sort,
+                        contentDescription = if (sortHigh) s.sortAmountHigh else s.sortNewest,
+                        selected = sortHigh,
+                        onClick = { sortHigh = !sortHigh },
+                    )
+                    HisabIconActionButton(
+                        icon = if (calendarMode) Icons.Outlined.FormatListBulleted else Icons.Outlined.CalendarMonth,
+                        contentDescription = if (calendarMode) s.listView else s.calendarView,
+                        selected = calendarMode,
+                        onClick = {
+                            calendarMode = !calendarMode
+                            if (!calendarMode) selectedDay = null
+                        },
+                    )
+                }
+            }
+        }
+
+        // Compact Summary Strip
+        if (state.transactions.isNotEmpty()) {
+            item {
+                HisabCard(contentPadding = 16.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            HisabText(s.income, style = MaterialTheme.typography.labelSmall, color = extra.textSecondary)
+                            MoneyText(
+                                text = MoneyMath.formatMoney(filteredIncomeMinor, cur, bnDigits, privacyMasked = masked),
+                                color = extra.income,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            HisabText(s.expense, style = MaterialTheme.typography.labelSmall, color = extra.textSecondary)
+                            MoneyText(
+                                text = MoneyMath.formatMoney(filteredExpenseMinor, cur, bnDigits, privacyMasked = masked),
+                                color = extra.expense,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                            HisabText(s.netFlow, style = MaterialTheme.typography.labelSmall, color = extra.textSecondary)
+                            val net = filteredIncomeMinor - filteredExpenseMinor
+                            MoneyText(
+                                text = MoneyMath.formatMoney(net, cur, bnDigits, showPlus = true, privacyMasked = masked),
+                                color = if (net >= 0) extra.income else extra.expense,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Search input
+        item {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { HisabText(s.searchTransactions, style = MaterialTheme.typography.bodyMedium, color = extra.textSecondary) },
+                leadingIcon = { Icon(Icons.Outlined.Search, null, tint = extra.textSecondary) },
+                trailingIcon = if (query.isNotEmpty()) {
+                    { IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, s.close) } }
+                } else null,
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("ledger_search_input"),
+            )
+        }
+
+        // Type + Account + Category Filter Strips
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val filters = listOf(
+                        "ALL" to s.all,
+                        "EXPENSE" to s.expense,
+                        "INCOME" to s.income,
+                        "TRANSFER" to s.transfer,
+                    )
+                    items(filters) { (key, label) ->
+                        FilterChip(
+                            selected = typeFilter == key,
+                            onClick = { typeFilter = key },
+                            label = { HisabText(label, style = MaterialTheme.typography.labelMedium) },
+                        )
+                    }
+                    if (hasFilters) {
+                        item {
+                            FilterChip(
+                                selected = false,
+                                onClick = {
+                                    query = ""
+                                    typeFilter = "ALL"
+                                    accountFilter = null
+                                    categoryFilter = null
+                                    selectedDay = null
+                                },
+                                label = { HisabText(s.clearFilters, style = MaterialTheme.typography.labelMedium, color = extra.expense) },
+                            )
+                        }
+                    }
+                }
+                if (state.accounts.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item {
+                            FilterChip(
+                                selected = accountFilter == null,
+                                onClick = { accountFilter = null },
+                                label = { HisabText(s.filterAllAccounts, style = MaterialTheme.typography.labelSmall) },
+                            )
+                        }
+                        items(state.accounts.filter { !it.archived }, key = { it.id }) { acc ->
+                            FilterChip(
+                                selected = accountFilter == acc.id,
+                                onClick = { accountFilter = if (accountFilter == acc.id) null else acc.id },
+                                label = { HisabText(acc.name, style = MaterialTheme.typography.labelSmall) },
+                            )
+                        }
+                    }
+                }
+                if (state.categories.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item {
+                            FilterChip(
+                                selected = categoryFilter == null,
+                                onClick = { categoryFilter = null },
+                                label = { HisabText(s.filterAllCategories, style = MaterialTheme.typography.labelSmall) },
+                            )
+                        }
+                        items(state.categories.filter { !it.archived }, key = { it.id }) { cat ->
+                            FilterChip(
+                                selected = categoryFilter == cat.id,
+                                onClick = { categoryFilter = if (categoryFilter == cat.id) null else cat.id },
+                                label = {
+                                    HisabText(
+                                        if (isBn) cat.nameBn else cat.nameEn,
+                                        style = MaterialTheme.typography.labelSmall,
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Calendar Grid Mode
+        if (calendarMode) {
+            item {
+                val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+                val firstDayOfWeek = cal.get(Calendar.DAY_OF_WEEK) - 1
+                val dayMarks = remember(state.transactions, curYear, curMonth) {
+                    val map = mutableMapOf<Int, Pair<Boolean, Boolean>>()
+                    for (tx in state.transactions) {
+                        val tc = Calendar.getInstance().apply { timeInMillis = tx.txTimestampMillis }
+                        if (tc.get(Calendar.YEAR) == curYear && tc.get(Calendar.MONTH) == curMonth) {
+                            val d = tc.get(Calendar.DAY_OF_MONTH)
+                            val prev = map[d] ?: (false to false)
+                            val inc = prev.first || tx.txType in listOf("INCOME", "REFUND")
+                            val exp = prev.second || tx.txType == "EXPENSE"
+                            map[d] = inc to exp
+                        }
+                    }
+                    map
+                }
+
+                HisabCard(contentPadding = 14.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(onClick = { monthOffset--; selectedDay = null }) {
+                            Icon(Icons.Outlined.ChevronLeft, s.back)
+                        }
+                        HisabText(monthLabel, style = MaterialTheme.typography.titleMedium, color = extra.textPrimary)
+                        IconButton(onClick = { monthOffset++; selectedDay = null }) {
+                            Icon(Icons.Outlined.ChevronRight, s.next)
+                        }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        listOf("S", "M", "T", "W", "T", "F", "S").forEach { d ->
+                            Text(
+                                d,
+                                modifier = Modifier.weight(1f),
+                                textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = extra.textSecondary,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    val totalCells = firstDayOfWeek + daysInMonth
+                    val rows = (totalCells + 6) / 7
+                    for (r in 0 until rows) {
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            for (c in 0..6) {
+                                val cellIdx = r * 7 + c
+                                val dayNum = cellIdx - firstDayOfWeek + 1
+                                if (dayNum in 1..daysInMonth) {
+                                    val isSelected = selectedDay == dayNum
+                                    val mark = dayMarks[dayNum]
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .aspectRatio(1f)
+                                            .padding(2.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isSelected) extra.primary else Color.Transparent)
+                                            .clickable { selectedDay = if (isSelected) null else dayNum },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            HisabText(
+                                                text = if (bnDigits) MoneyMath.toBanglaDigits("$dayNum") else "$dayNum",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else extra.textPrimary,
+                                            )
+                                            if (mark != null) {
+                                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    if (mark.first) Box(Modifier.size(4.dp).clip(CircleShape).background(extra.income))
+                                                    if (mark.second) Box(Modifier.size(4.dp).clip(CircleShape).background(extra.expense))
+                                                }
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    Spacer(Modifier.weight(1f).aspectRatio(1f))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Empty or Filtered Results
+        if (filtered.isEmpty()) {
+            item {
+                HisabCard {
+                    BrandedEmptyState(
+                        title = if (state.transactions.isEmpty()) s.noTransactionsTitle else s.noFilterMatches,
+                        body = if (state.transactions.isEmpty()) s.noTransactionsBody else s.searchTransactions,
+                        kind = if (state.transactions.isEmpty()) EmptyStateKind.NO_TRANSACTIONS else EmptyStateKind.NO_FILTER_MATCHES,
+                        ctaLabel = if (state.transactions.isEmpty()) s.addFirstTransaction else s.clearFilters,
+                        onCtaClick = {
+                            if (state.transactions.isEmpty()) {
+                                onAddTransaction()
+                            } else {
+                                query = ""
+                                typeFilter = "ALL"
+                                accountFilter = null
+                                categoryFilter = null
+                                selectedDay = null
+                            }
+                        },
+                    )
+                }
+            }
+        } else if (sortHigh) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = extra.surface,
+                    border = if (extra.isDark) null else BorderStroke(1.dp, extra.border),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column {
+                        filtered.forEachIndexed { idx, tx ->
+                            if (idx > 0) {
+                                HorizontalDivider(color = extra.border.copy(alpha = 0.55f), modifier = Modifier.padding(horizontal = 16.dp))
+                            }
+                            LedgerOverflowRow(
+                                tx = tx,
+                                category = catsMap[tx.categoryId],
+                                accountName = accMap[tx.accountId]?.name ?: tx.accountId,
+                                toAccountName = tx.toAccountId?.let { accMap[it]?.name },
+                                isBangla = isBn,
+                                useBanglaDigits = bnDigits,
+                                privacyMasked = masked,
+                                editLabel = s.edit,
+                                duplicateLabel = s.duplicate,
+                                deleteLabel = s.delete,
+                                onEdit = { onEditTransaction(tx) },
+                                onDuplicate = { onDuplicateTransaction(tx) },
+                                onDelete = { onDeleteTransaction(tx) },
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            dayGroups.forEach { group ->
+                item(key = "header_${group.dayKey}") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp, bottom = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        HisabText(
+                            text = group.label,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = extra.textSecondary,
+                        )
+                        if (group.netMinor != 0L) {
+                            MoneyText(
+                                text = MoneyMath.formatMoney(group.netMinor, cur, bnDigits, showPlus = true, privacyMasked = masked),
+                                color = if (group.netMinor >= 0) extra.income else extra.expense,
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
+                    }
+                }
+                item(key = "group_${group.dayKey}") {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = extra.surface,
+                        border = if (extra.isDark) null else BorderStroke(1.dp, extra.border),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column {
+                            group.transactions.forEachIndexed { idx, tx ->
+                                if (idx > 0) {
+                                    HorizontalDivider(color = extra.border.copy(alpha = 0.55f), modifier = Modifier.padding(horizontal = 16.dp))
+                                }
+                                LedgerOverflowRow(
+                                    tx = tx,
+                                    category = catsMap[tx.categoryId],
+                                    accountName = accMap[tx.accountId]?.name ?: tx.accountId,
+                                    toAccountName = tx.toAccountId?.let { accMap[it]?.name },
+                                    isBangla = isBn,
+                                    useBanglaDigits = bnDigits,
+                                    privacyMasked = masked,
+                                    editLabel = s.edit,
+                                    duplicateLabel = s.duplicate,
+                                    deleteLabel = s.delete,
+                                    onEdit = { onEditTransaction(tx) },
+                                    onDuplicate = { onDuplicateTransaction(tx) },
+                                    onDelete = { onDeleteTransaction(tx) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LedgerOverflowRow(
+    tx: TransactionEntity,
+    category: CategoryEntity?,
+    accountName: String,
+    toAccountName: String?,
+    isBangla: Boolean,
+    useBanglaDigits: Boolean,
+    privacyMasked: Boolean,
+    editLabel: String,
+    duplicateLabel: String,
+    deleteLabel: String,
+    onEdit: () -> Unit,
+    onDuplicate: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val extra = LocalHisabExtraColors.current
+    var menuOpen by remember { mutableStateOf(false) }
+
+    TransactionRowCard(
+        tx = tx,
+        category = category,
+        accountName = accountName,
+        toAccountName = toAccountName,
+        isBangla = isBangla,
+        useBanglaDigits = useBanglaDigits,
+        privacyMasked = privacyMasked,
+        onClick = onEdit,
+        trailingAccessory = {
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(
+                        imageVector = Icons.Outlined.MoreVert,
+                        contentDescription = editLabel,
+                        tint = extra.textSecondary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuOpen,
+                    onDismissRequest = { menuOpen = false },
+                    containerColor = extra.elevated,
+                ) {
+                    DropdownMenuItem(
+                        text = { HisabText(editLabel, style = MaterialTheme.typography.bodyMedium) },
+                        leadingIcon = { Icon(Icons.Outlined.Edit, null, modifier = Modifier.size(18.dp)) },
+                        onClick = { menuOpen = false; onEdit() },
+                    )
+                    DropdownMenuItem(
+                        text = { HisabText(duplicateLabel, style = MaterialTheme.typography.bodyMedium) },
+                        leadingIcon = { Icon(Icons.Outlined.ContentCopy, null, modifier = Modifier.size(18.dp)) },
+                        onClick = { menuOpen = false; onDuplicate() },
+                    )
+                    DropdownMenuItem(
+                        text = { HisabText(deleteLabel, style = MaterialTheme.typography.bodyMedium, color = extra.expense) },
+                        leadingIcon = { Icon(Icons.Outlined.DeleteOutline, null, tint = extra.expense, modifier = Modifier.size(18.dp)) },
+                        onClick = { menuOpen = false; onDelete() },
+                    )
+                }
+            }
+        },
+    )
+}

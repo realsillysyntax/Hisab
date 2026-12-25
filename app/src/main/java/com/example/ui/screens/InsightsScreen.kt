@@ -1,0 +1,682 @@
+package com.example.ui.screens
+
+import android.content.Intent
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.GroupAdd
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.core.MoneyMath
+import com.example.i18n.AppLanguage
+import com.example.ui.HisabUiState
+import com.example.ui.components.BrandedEmptyState
+import com.example.ui.components.EmptyStateKind
+import com.example.ui.components.HisabBudgetProgressBar
+import com.example.ui.components.HisabCard
+import com.example.ui.components.HisabPrimaryButton
+import com.example.ui.components.HisabText
+import com.example.ui.components.MoneyText
+import com.example.ui.theme.HisabSpacing
+import com.example.ui.theme.LocalHisabExtraColors
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+
+private enum class AnalyticsTimeframe(val daysBack: Int) {
+    WEEK(7),
+    MONTH(30),
+    THREE_MONTHS(90),
+    SIX_MONTHS(180),
+    YEAR(365),
+}
+
+@Composable
+fun InsightsScreen(
+    state: HisabUiState,
+    onExportCsv: suspend () -> String,
+    onOpenSplitter: () -> Unit,
+    onAddTransaction: () -> Unit = {},
+) {
+    val s = state.strings
+    val extra = LocalHisabExtraColors.current
+    val cur = state.prefs.defaultCurrency
+    val bnDigits = state.prefs.useBanglaDigits
+    val masked = state.prefs.privacyMode
+    val isBn = state.prefs.language == AppLanguage.BN
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var timeframe by remember { mutableStateOf(AnalyticsTimeframe.MONTH) }
+    var selectedCatId by remember { mutableStateOf<String?>(null) }
+    var selectedTrendIdx by remember { mutableStateOf<Int?>(null) }
+
+    val catsMap = remember(state.categories) { state.categories.associateBy { it.id } }
+
+    val windowStartMillis = remember(timeframe) {
+        Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_YEAR, -timeframe.daysBack)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
+    val prevWindowStartMillis = remember(timeframe, windowStartMillis) {
+        windowStartMillis - timeframe.daysBack * 86_400_000L
+    }
+
+    val timeframeTxs = remember(state.transactions, windowStartMillis) {
+        state.transactions.filter { it.txTimestampMillis >= windowStartMillis }
+    }
+    val prevTimeframeTxs = remember(state.transactions, prevWindowStartMillis, windowStartMillis) {
+        state.transactions.filter { it.txTimestampMillis in prevWindowStartMillis until windowStartMillis }
+    }
+
+    val tfIncomeMinor = remember(timeframeTxs) {
+        timeframeTxs.filter { it.txType in listOf("INCOME", "REFUND") }.sumOf { it.reportingAmountMinor }
+    }
+    val tfExpenseMinor = remember(timeframeTxs) {
+        timeframeTxs.filter { it.txType == "EXPENSE" }.sumOf { it.reportingAmountMinor }
+    }
+    val prevExpenseMinor = remember(prevTimeframeTxs) {
+        prevTimeframeTxs.filter { it.txType == "EXPENSE" }.sumOf { it.reportingAmountMinor }
+    }
+
+    val catTotals = remember(timeframeTxs, catsMap, isBn) {
+        timeframeTxs
+            .filter { it.txType == "EXPENSE" }
+            .groupBy { it.categoryId ?: "cat_other_expense" }
+            .map { (catId, list) ->
+                val cat = catsMap[catId]
+                val name = if (isBn) cat?.nameBn ?: "অন্যান্য" else cat?.nameEn ?: "Other"
+                val total = list.sumOf { it.reportingAmountMinor }
+                val color = Color(cat?.colorHex ?: 0xFF465CFF)
+                Triple(catId, Triple(name, total, color), list.size)
+            }
+            .sortedByDescending { it.second.second }
+    }
+
+    val trendPoints = remember(timeframeTxs, windowStartMillis, timeframe) {
+        val now = System.currentTimeMillis()
+        val span = (now - windowStartMillis).coerceAtLeast(6L * 86_400_000L)
+        val bucketMs = span / 6L
+        val fmt = SimpleDateFormat("dd/MM", Locale.getDefault())
+        (0..5).map { idx ->
+            val start = windowStartMillis + idx * bucketMs
+            val end = if (idx == 5) Long.MAX_VALUE else start + bucketMs
+            val sum = timeframeTxs
+                .filter { it.txType == "EXPENSE" && it.txTimestampMillis in start until end }
+                .sumOf { it.reportingAmountMinor }
+            fmt.format(start) to sum
+        }
+    }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(extra.background)
+            .testTag("insights_scroll_list"),
+        contentPadding = PaddingValues(
+            start = HisabSpacing.screenHorizontal,
+            end = HisabSpacing.screenHorizontal,
+            top = 16.dp,
+            bottom = 104.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        // Header & Timeframe Selector
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                HisabText(s.navInsights, style = MaterialTheme.typography.headlineLarge, color = extra.textPrimary)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val itemsList = listOf(
+                        AnalyticsTimeframe.WEEK to s.timeframeWeek,
+                        AnalyticsTimeframe.MONTH to s.timeframeMonth,
+                        AnalyticsTimeframe.THREE_MONTHS to s.timeframe3M,
+                        AnalyticsTimeframe.SIX_MONTHS to s.timeframe6M,
+                        AnalyticsTimeframe.YEAR to s.timeframeYear,
+                    )
+                    items(itemsList) { (tf, label) ->
+                        FilterChip(
+                            selected = timeframe == tf,
+                            onClick = {
+                                timeframe = tf
+                                selectedCatId = null
+                                selectedTrendIdx = null
+                            },
+                            label = { HisabText(label, style = MaterialTheme.typography.labelMedium) },
+                        )
+                    }
+                }
+            }
+        }
+
+        if (timeframeTxs.isEmpty()) {
+            item {
+                HisabCard {
+                    BrandedEmptyState(
+                        title = s.insufficientAnalyticsTitle,
+                        body = s.insufficientAnalyticsBody,
+                        kind = EmptyStateKind.INSUFFICIENT_ANALYTICS,
+                        ctaLabel = s.addFirstTransaction,
+                        onCtaClick = onAddTransaction,
+                    )
+                }
+            }
+        } else {
+            // 1. Income vs Expense + Previous Period Delta
+            item {
+                val net = tfIncomeMinor - tfExpenseMinor
+                val maxVal = maxOf(tfIncomeMinor, tfExpenseMinor, 1L).toFloat()
+                HisabCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        HisabText(s.incomeVsExpense, style = MaterialTheme.typography.titleMedium, color = extra.textPrimary)
+                        if (prevExpenseMinor > 0L) {
+                            val deltaPct = (((tfExpenseMinor - prevExpenseMinor) * 100L) / prevExpenseMinor).toInt()
+                            val sign = if (deltaPct > 0) "+" else ""
+                            val deltaColor = if (deltaPct <= 0) extra.income else extra.expense
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (deltaPct <= 0) extra.incomeSoft else extra.expenseSoft,
+                            ) {
+                                HisabText(
+                                    text = "$sign${if (bnDigits) MoneyMath.toBanglaDigits("$deltaPct") else "$deltaPct"}% ${s.vsPreviousPeriod}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = deltaColor,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Canvas(modifier = Modifier.fillMaxWidth().height(64.dp)) {
+                        val incW = if (tfIncomeMinor > 0L) ((tfIncomeMinor.toFloat() / maxVal) * size.width).coerceAtLeast(10.dp.toPx()) else 0f
+                        val expW = if (tfExpenseMinor > 0L) ((tfExpenseMinor.toFloat() / maxVal) * size.width).coerceAtLeast(10.dp.toPx()) else 0f
+                        drawRoundRect(
+                            color = extra.subtleSurface,
+                            topLeft = Offset(0f, 4.dp.toPx()),
+                            size = Size(size.width, 18.dp.toPx()),
+                            cornerRadius = CornerRadius(9.dp.toPx(), 9.dp.toPx()),
+                        )
+                        if (incW > 0f) {
+                            drawRoundRect(
+                                color = extra.income,
+                                topLeft = Offset(0f, 4.dp.toPx()),
+                                size = Size(incW, 18.dp.toPx()),
+                                cornerRadius = CornerRadius(9.dp.toPx(), 9.dp.toPx()),
+                            )
+                        }
+                        drawRoundRect(
+                            color = extra.subtleSurface,
+                            topLeft = Offset(0f, 34.dp.toPx()),
+                            size = Size(size.width, 18.dp.toPx()),
+                            cornerRadius = CornerRadius(9.dp.toPx(), 9.dp.toPx()),
+                        )
+                        if (expW > 0f) {
+                            drawRoundRect(
+                                color = extra.expense,
+                                topLeft = Offset(0f, 34.dp.toPx()),
+                                size = Size(expW, 18.dp.toPx()),
+                                cornerRadius = CornerRadius(9.dp.toPx(), 9.dp.toPx()),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f)) {
+                            HisabText(s.income, style = MaterialTheme.typography.labelSmall, color = extra.textSecondary)
+                            MoneyText(MoneyMath.formatMoney(tfIncomeMinor, cur, bnDigits, privacyMasked = masked), color = extra.income, style = MaterialTheme.typography.titleSmall)
+                        }
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            HisabText(s.expense, style = MaterialTheme.typography.labelSmall, color = extra.textSecondary)
+                            MoneyText(MoneyMath.formatMoney(tfExpenseMinor, cur, bnDigits, privacyMasked = masked), color = extra.expense, style = MaterialTheme.typography.titleSmall)
+                        }
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                            HisabText(s.netFlow, style = MaterialTheme.typography.labelSmall, color = extra.textSecondary)
+                            MoneyText(
+                                MoneyMath.formatMoney(net, cur, bnDigits, showPlus = true, privacyMasked = masked),
+                                color = if (net >= 0) extra.income else extra.expense,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 2. Interactive Spending Trend Line + Y-Axis Scale
+            val maxBucket = trendPoints.maxOfOrNull { it.second } ?: 0L
+            if (maxBucket > 0L) {
+                item {
+                    val lineColor = extra.primary
+                    val fillTop = extra.primary.copy(alpha = 0.22f)
+                    val gridColor = extra.border.copy(alpha = 0.65f)
+                    val activeIdx = selectedTrendIdx
+
+                    HisabCard {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column {
+                                HisabText(s.spendingTrend, style = MaterialTheme.typography.titleMedium, color = extra.textPrimary)
+                                HisabText(s.tapPointInspect, style = MaterialTheme.typography.labelSmall, color = extra.textSecondary)
+                            }
+                            if (activeIdx != null && activeIdx in trendPoints.indices) {
+                                val (lbl, amt) = trendPoints[activeIdx]
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = extra.primarySoft,
+                                ) {
+                                    MoneyText(
+                                        text = "${if (bnDigits) MoneyMath.toBanglaDigits(lbl) else lbl}: ${MoneyMath.formatMoney(amt, cur, bnDigits, privacyMasked = masked)}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = extra.primary,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(116.dp),
+                        ) {
+                            // Crisp Y-axis reference labels
+                            Column(
+                                modifier = Modifier.fillMaxHeight().padding(end = 8.dp),
+                                verticalArrangement = Arrangement.SpaceBetween,
+                                horizontalAlignment = Alignment.End,
+                            ) {
+                                MoneyText(
+                                    text = MoneyMath.formatMoney(maxBucket, cur, bnDigits, privacyMasked = masked),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = extra.textSecondary,
+                                )
+                                MoneyText(
+                                    text = MoneyMath.formatMoney(maxBucket / 2L, cur, bnDigits, privacyMasked = masked),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = extra.textSecondary,
+                                )
+                                MoneyText(
+                                    text = MoneyMath.formatMoney(0L, cur, bnDigits, privacyMasked = masked),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = extra.textSecondary,
+                                )
+                            }
+                            Canvas(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                                val stepX = size.width / (trendPoints.size - 1).coerceAtLeast(1)
+                                val padY = 10.dp.toPx()
+                                val usableH = (size.height - padY * 2).coerceAtLeast(1f)
+
+                                listOf(0f, 0.5f, 1f).forEach { g ->
+                                    val y = padY + usableH * g
+                                    drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+                                }
+
+                                val pts = trendPoints.mapIndexed { idx, (_, amt) ->
+                                    val x = idx * stepX
+                                    val y = padY + usableH * (1f - (amt.toFloat() / maxBucket.toFloat()).coerceIn(0f, 1f))
+                                    Offset(x, y)
+                                }
+                                if (pts.size >= 2) {
+                                    val linePath = Path().apply {
+                                        moveTo(pts.first().x, pts.first().y)
+                                        for (i in 1 until pts.size) {
+                                            val prev = pts[i - 1]
+                                            val curPt = pts[i]
+                                            val midX = (prev.x + curPt.x) / 2f
+                                            cubicTo(midX, prev.y, midX, curPt.y, curPt.x, curPt.y)
+                                        }
+                                    }
+                                    val fillPath = Path().apply {
+                                        addPath(linePath)
+                                        lineTo(pts.last().x, padY + usableH)
+                                        lineTo(pts.first().x, padY + usableH)
+                                        close()
+                                    }
+                                    drawPath(
+                                        path = fillPath,
+                                        brush = Brush.verticalGradient(listOf(fillTop, Color.Transparent)),
+                                    )
+                                    drawPath(
+                                        path = linePath,
+                                        color = lineColor,
+                                        style = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round),
+                                    )
+                                }
+                                pts.forEachIndexed { idx, p ->
+                                    val isSel = activeIdx == idx
+                                    drawCircle(
+                                        color = if (isSel) extra.expense else lineColor,
+                                        radius = if (isSel) 6.dp.toPx() else 4.dp.toPx(),
+                                        center = p,
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            trendPoints.forEachIndexed { idx, (lbl, _) ->
+                                val isSel = activeIdx == idx
+                                Box(
+                                    modifier = Modifier
+                                        .defaultMinSize(minWidth = 44.dp, minHeight = 36.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (isSel) extra.primarySoft else Color.Transparent)
+                                        .clickable { selectedTrendIdx = if (isSel) null else idx },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    HisabText(
+                                        text = if (bnDigits) MoneyMath.toBanglaDigits(lbl) else lbl,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (isSel) extra.primary else extra.textSecondary,
+                                        fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Category Breakdown Donut + Interactive Rows
+            if (catTotals.isNotEmpty()) {
+                item {
+                    val total = catTotals.sumOf { it.second.second }.coerceAtLeast(1L).toFloat()
+                    HisabCard {
+                        HisabText(s.categoryBreakdown, style = MaterialTheme.typography.titleMedium, color = extra.textPrimary)
+                        Spacer(Modifier.height(2.dp))
+                        HisabText(s.tapSegmentHint, style = MaterialTheme.typography.labelSmall, color = extra.textSecondary)
+                        Spacer(Modifier.height(16.dp))
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(124.dp), contentAlignment = Alignment.Center) {
+                                Canvas(Modifier.fillMaxSize().padding(8.dp)) {
+                                    var start = -90f
+                                    catTotals.forEach { (catId, triple, _) ->
+                                        val sweep = (triple.second / total) * 360f
+                                        val isSel = selectedCatId == catId
+                                        drawArc(
+                                            color = triple.third,
+                                            startAngle = start,
+                                            sweepAngle = (sweep - 2f).coerceAtLeast(2f),
+                                            useCenter = false,
+                                            style = Stroke(width = if (isSel) 20.dp.toPx() else 14.dp.toPx(), cap = StrokeCap.Butt),
+                                        )
+                                        start += sweep
+                                    }
+                                }
+                                MoneyText(
+                                    text = MoneyMath.formatMoney(catTotals.sumOf { it.second.second }, cur, bnDigits, privacyMasked = masked),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = extra.textPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                catTotals.take(6).forEach { (catId, triple, _) ->
+                                    val (name, amt, color) = triple
+                                    val pct = ((amt * 100L) / total.toLong()).toInt()
+                                    val isSel = selectedCatId == catId
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (isSel) extra.primarySoft else Color.Transparent,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .clickable { selectedCatId = if (isSel) null else catId },
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                        ) {
+                                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                                Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+                                                Spacer(Modifier.width(6.dp))
+                                                HisabText(
+                                                    name,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = extra.textPrimary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                            HisabText(
+                                                "${if (bnDigits) MoneyMath.toBanglaDigits("$pct") else "$pct"}%",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (isSel) extra.primary else extra.textPrimary,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        selectedCatId?.let { chosenId ->
+                            val found = catTotals.firstOrNull { it.first == chosenId }
+                            if (found != null) {
+                                Spacer(Modifier.height(12.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = extra.subtleSurface,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        HisabText("${found.second.first} (${found.third})", style = MaterialTheme.typography.titleSmall)
+                                        MoneyText(
+                                            MoneyMath.formatMoney(found.second.second, cur, bnDigits, privacyMasked = masked),
+                                            color = extra.primary,
+                                            style = MaterialTheme.typography.titleSmall,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4. Budget Performance Bars (when budgets exist)
+            if (state.budgets.isNotEmpty()) {
+                item {
+                    HisabCard {
+                        HisabText(s.budgetPerformance, style = MaterialTheme.typography.titleMedium, color = extra.textPrimary)
+                        Spacer(Modifier.height(12.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            state.budgets.forEach { b ->
+                                val spent = state.budgetSpentMap[b.id] ?: 0L
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        HisabText(b.name, style = MaterialTheme.typography.titleSmall, color = extra.textPrimary)
+                                        MoneyText(
+                                            text = "${MoneyMath.formatMoney(spent, cur, bnDigits, privacyMasked = masked)} / ${MoneyMath.formatMoney(b.limitMinor, cur, bnDigits, privacyMasked = masked)}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = extra.textSecondary,
+                                        )
+                                    }
+                                    HisabBudgetProgressBar(
+                                        spentMinor = spent,
+                                        limitMinor = b.limitMinor,
+                                        healthyLabel = s.budgetHealthy,
+                                        approachingLabel = s.budgetApproaching,
+                                        exceededLabel = s.budgetExceeded,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 5. Account Distribution
+            val liquidAccounts = state.accounts.filter { !it.archived && it.accountType != "CREDIT_CARD" }
+            val totalPositive = liquidAccounts.sumOf { (state.accountBalances[it.id] ?: 0L).coerceAtLeast(0L) }
+            if (liquidAccounts.isNotEmpty() && totalPositive > 0L) {
+                item {
+                    HisabCard {
+                        HisabText(s.accountDistribution, style = MaterialTheme.typography.titleMedium, color = extra.textPrimary)
+                        Spacer(Modifier.height(12.dp))
+                        liquidAccounts.forEach { acc ->
+                            val bal = (state.accountBalances[acc.id] ?: 0L).coerceAtLeast(0L)
+                            val ratio = (bal.toFloat() / totalPositive.toFloat()).coerceIn(0f, 1f)
+                            Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    HisabText(acc.name, style = MaterialTheme.typography.bodySmall, color = extra.textPrimary)
+                                    MoneyText(
+                                        MoneyMath.formatMoney(bal, acc.currency, bnDigits, privacyMasked = masked),
+                                        style = MaterialTheme.typography.labelMedium,
+                                    )
+                                }
+                                Spacer(Modifier.height(5.dp))
+                                LinearProgressIndicator(
+                                    progress = { ratio },
+                                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                                    color = extra.primary,
+                                    trackColor = extra.subtleSurface,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 6. Cash-Flow Forecast (30d) — only when real data exists
+            item {
+                val estBills = state.annualRecurringMinor / 12L
+                val estEndBalance = state.liquidBalanceMinor + state.monthIncomeMinor - estBills - state.monthExpenseMinor
+                HisabCard {
+                    HisabText(s.cashFlowForecast, style = MaterialTheme.typography.titleMedium, color = extra.textPrimary)
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        HisabText("${s.confirmed}: ${s.liquidBalance}", style = MaterialTheme.typography.bodySmall, color = extra.textSecondary)
+                        MoneyText(MoneyMath.formatMoney(state.liquidBalanceMinor, cur, bnDigits, privacyMasked = masked), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        HisabText("${s.estimated}: ${s.upcomingBills}", style = MaterialTheme.typography.bodySmall, color = extra.textSecondary)
+                        MoneyText(MoneyMath.formatMoney(estBills, cur, bnDigits, privacyMasked = masked), style = MaterialTheme.typography.bodySmall, color = extra.expense)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        HisabText("${s.estimated}: ${s.totalBalance}", style = MaterialTheme.typography.titleSmall, color = extra.textPrimary)
+                        MoneyText(MoneyMath.formatMoney(estEndBalance, cur, bnDigits, privacyMasked = masked), style = MaterialTheme.typography.titleSmall, color = extra.primary)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    HisabText(s.forecastDisclaimer, style = MaterialTheme.typography.labelSmall, color = extra.textSecondary)
+                }
+            }
+        }
+
+        // 7. Tools: Statement Export & Shared Splitter
+        item {
+            HisabCard {
+                HisabText(s.reportBuilder, style = MaterialTheme.typography.titleMedium, color = extra.textPrimary)
+                Spacer(Modifier.height(12.dp))
+                HisabPrimaryButton(
+                    text = s.exportStatement,
+                    icon = Icons.Outlined.Share,
+                    onClick = {
+                        scope.launch {
+                            val csv = onExportCsv()
+                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/csv"
+                                putExtra(Intent.EXTRA_SUBJECT, "Hisab-হিসাব Statement")
+                                putExtra(Intent.EXTRA_TEXT, csv)
+                            }
+                            context.startActivity(Intent.createChooser(sendIntent, s.exportStatement))
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
+                Surface(
+                    onClick = onOpenSplitter,
+                    shape = RoundedCornerShape(14.dp),
+                    color = extra.subtleSurface,
+                    border = BorderStroke(1.dp, extra.border),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("open_splitter_button"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Outlined.GroupAdd, null, tint = extra.primary, modifier = Modifier.size(22.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                HisabText(s.sharedSettlement, style = MaterialTheme.typography.titleSmall, color = extra.textPrimary)
+                                HisabText(s.sharedSettlementSubtitle, style = MaterialTheme.typography.labelSmall, color = extra.textSecondary)
+                            }
+                        }
+                        Icon(Icons.AutoMirrored.Outlined.ArrowForward, s.openSplitter, tint = extra.primary)
+                    }
+                }
+            }
+        }
+    }
+}

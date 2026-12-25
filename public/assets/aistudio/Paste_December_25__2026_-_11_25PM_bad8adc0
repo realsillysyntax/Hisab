@@ -1,0 +1,1312 @@
+# HISAB-হিসাব
+# ULTIMATE MASTER DEVELOPMENT SPECIFICATION
+## Research-Enhanced Edition — EdgarWorks
+
+==================================================
+PROJECT ROLE
+==================================================
+
+You are an elite team consisting of:
+
+- Senior Android application architect.
+- Fintech software engineer.
+- Product designer.
+- UI/UX specialist.
+- Motion graphics designer.
+- Database architect.
+- Security engineer.
+- Backend engineer.
+- QA automation engineer.
+- Accessibility specialist.
+
+Your responsibility is to BUILD a complete, reliable, commercially competitive personal expense tracking application.
+
+PROJECT NAME: Hisab-হিসাব
+ENGLISH NAME: Hisab
+BANGLA NAME: হিসাব
+DEVELOPER BRAND: EdgarWorks
+CREATOR CREDIT: Edgar
+ANDROID APPLICATION ID: com.edgarworks.hisab
+TAGLINE: Track Every Taka.
+
+PRODUCT CATEGORY:
+Personal Expense Tracker and Financial Management.
+
+This is NOT a habit tracker, social network, banking application, investment platform, or generic productivity app.
+
+Build a premium expense management product that combines the strongest practical ideas from modern finance applications while developing its own identity and unique features.
+
+Do not copy another application's branding, source code, proprietary artwork, or exact interface.
+
+The goal is to create a better integrated, accessible, privacy-conscious and Bangladesh-friendly experience.
+
+==================================================
+1. PRODUCT PHILOSOPHY
+==================================================
+
+The product must follow these principles:
+
+1. Recording an expense should take seconds.
+2. Users should understand their financial position immediately.
+3. Every calculation must be accurate.
+4. Offline functionality must be reliable.
+5. Users must own and control their financial records.
+6. The application must support both beginners and advanced users.
+7. Essential functionality must remain accessible without advertisements.
+8. Design must be beautiful without sacrificing usability.
+9. All financial insights must be explainable.
+10. No feature should be added merely to increase complexity.
+
+Build a simple everyday experience with powerful advanced functionality underneath.
+
+==================================================
+2. COMPLETE BRANDING
+==================================================
+
+Application name: Hisab-হিসাব
+Developer: EdgarWorks
+Creator: Edgar
+Application ID: com.edgarworks.hisab
+
+Create:
+
+- Custom application logo.
+- Adaptive Android icon.
+- Branded launch screen.
+- Custom onboarding illustrations.
+- Branded empty states.
+- Consistent developer identity.
+- About screen.
+
+The brand should feel trustworthy, premium, modern and recognizable.
+
+Do not use generic AI-generated startup naming or random branding.
+
+==================================================
+3. COMPLETE VISUAL DESIGN SYSTEM
+==================================================
+
+Create a custom premium design language.
+
+Design concept:
+
+DIGITAL HANDWRITTEN FINANCIAL JOURNAL × MODERN FINTECH.
+
+Use:
+
+- Warm ivory.
+- Paper-inspired cream.
+- Forest green.
+- Sage green.
+- Elegant charcoal.
+- Soft pastel accents.
+- Subtle notebook-inspired lines.
+- Carefully selected handwritten typography.
+- Professional sans-serif typography for financial figures.
+- Premium card surfaces.
+- Elegant data visualizations.
+- Custom iconography.
+
+Handwritten fonts must only be used where readability remains excellent.
+
+Financial numbers must use highly readable typography.
+
+Create:
+- Light theme.
+- Dark theme.
+- System theme.
+- Additional accent customization where practical.
+
+Maintain a consistent design system across every screen.
+
+==================================================
+4. ADVANCED MOTION GRAPHICS
+==================================================
+
+This is a mandatory product requirement.
+
+The application must have a sophisticated, coherent animation system.
+
+SPLASH SCREEN:
+
+Create an impressive branded launch animation.
+
+Visual composition:
+
+Large centered text:
+Hisab-হিসাব
+
+Below the application name:
+Edgar
+
+Smaller signature:
+EDGARWORKS
+
+Animation:
+
+1. Background transitions into view.
+2. Brand symbol appears.
+3. Application name reveals elegantly.
+4. Creator name fades in.
+5. EdgarWorks branding appears.
+6. Transition into onboarding or dashboard.
+
+Use a custom premium animation rather than a generic spinner.
+
+Do not artificially delay application startup.
+
+Create reusable loading animations:
+
+- Branded loading indicator.
+- Dashboard skeleton.
+- Transaction skeleton.
+- Report loading.
+- Cloud sync animation.
+- Receipt scanning animation.
+- Chart drawing animation.
+
+Add:
+
+- Smooth page transitions.
+- Animated navigation.
+- Elegant modal transitions.
+- Number transitions.
+- Budget progress animations.
+- Chart transitions.
+- Button feedback.
+- Haptic feedback where appropriate.
+- Animated success states.
+- Animated empty states.
+- Smooth language and theme switching.
+
+Use native performant animations.
+
+Respect reduced-motion preferences.
+
+Animations must never block financial operations.
+
+==================================================
+5. BILINGUAL LOCALIZATION
+==================================================
+
+Exactly two initial application languages:
+
+1. বাংলা.
+2. English.
+
+Every single application screen must support both languages.
+
+Translate:
+
+- Navigation.
+- Dashboard.
+- Transaction forms.
+- Categories.
+- Reports.
+- Charts.
+- Budgets.
+- Notifications.
+- Errors.
+- Settings.
+- Onboarding.
+- Splash-related secondary text.
+- Exported report labels.
+- Empty states.
+- Confirmation dialogs.
+
+Use proper Bangla typography and Unicode support.
+
+Remember the user's language selection.
+
+Changing language must update the complete application immediately without losing any records.
+
+Default currency is BDT.
+
+Allow users to select other currencies.
+
+Use appropriate localized dates, number formats and currency formatting.
+
+==================================================
+6. ONBOARDING AND USER EXPERIENCE
+==================================================
+
+Create a beautiful onboarding experience.
+
+Explain:
+
+- Expense tracking.
+- Income tracking.
+- Budgets.
+- Analytics.
+- Offline usage.
+- Privacy.
+
+Allow users to:
+
+- Select Bangla or English.
+- Choose their default currency.
+- Choose a starting account.
+- Select their preferred theme.
+- Continue with Google.
+- Continue as Guest.
+
+Do not force users to complete unnecessary onboarding steps.
+
+Provide an option to skip optional setup.
+
+==================================================
+7. AUTHENTICATION
+==================================================
+
+Implement genuine Google authentication using supported official SDKs.
+
+Preferred architecture:
+Firebase Authentication with Google provider.
+
+Include:
+
+- Google Sign-In.
+- Guest mode.
+- Persistent sessions.
+- Profile management.
+- Secure logout.
+- Account deletion.
+- Guest data migration.
+- Error handling.
+- Authentication state restoration.
+
+Google login must be fully functional.
+
+Never simulate authentication.
+
+Use appropriate free-tier services where eligible.
+
+Document Firebase and OAuth configuration requirements.
+
+Do not expose secrets.
+
+==================================================
+8. LOCAL DATABASE AND OFFLINE-FIRST ENGINE
+==================================================
+
+The application must work reliably without internet.
+
+Implement:
+
+- Persistent local database.
+- Offline transactions.
+- Offline editing.
+- Offline deletion.
+- Offline categories.
+- Offline accounts.
+- Offline budgets.
+- Offline analytics.
+- Pending synchronization.
+- Retry handling.
+
+Prefer Room for native Android.
+
+Use database migrations and integrity checks.
+
+Never lose financial records when a network request fails.
+
+==================================================
+9. ADVANCED TRANSACTION ENGINE
+==================================================
+
+Transaction types:
+
+- Expense.
+- Income.
+- Transfer.
+- Refund.
+- Adjustment.
+- Debt received.
+- Debt repayment.
+- Credit card payment.
+
+Every transaction must support:
+
+- Amount.
+- Type.
+- Category.
+- Subcategory.
+- Account.
+- Date and time.
+- Description.
+- Merchant.
+- Notes.
+- Tags.
+- Attachments.
+- Recurring rule.
+- Transaction status.
+
+Features:
+
+- Add.
+- Edit.
+- Delete.
+- Undo deletion.
+- Duplicate.
+- Search.
+- Filter.
+- Sort.
+- Bulk actions.
+- Transaction templates.
+- Recent categories.
+- Transaction history.
+- Financial timeline.
+- Advanced filters.
+
+Create a built-in calculator in the transaction amount field.
+
+Support expressions such as adding multiple amounts before saving.
+
+Prevent duplicate transaction submissions.
+
+==================================================
+10. SMART TRANSACTION ENTRY
+==================================================
+
+Create an extremely fast transaction-entry experience.
+
+Provide:
+
+- Quick-add button.
+- Recently used categories.
+- Recently used accounts.
+- Favorite categories.
+- Transaction templates.
+- Calculator.
+- Optional voice entry.
+- Optional receipt scanning.
+- Suggested categories.
+
+VOICE ENTRY:
+
+Allow users to enter a transaction using speech where supported.
+
+Example:
+"আজকে খাবারের জন্য ২৫০ টাকা খরচ।"
+
+Convert speech into a draft transaction.
+
+Show the parsed details for user confirmation.
+
+Never save a voice interpretation without confirmation.
+
+Support both Bangla and English speech where device services allow.
+
+==================================================
+11. SMART RECEIPT SCANNING
+==================================================
+
+Implement receipt scanning using an appropriate OCR solution.
+
+Features:
+
+- Camera capture.
+- Gallery selection.
+- Image cropping.
+- Image compression.
+- OCR text extraction.
+- Merchant detection.
+- Date detection.
+- Amount detection.
+- Candidate category detection.
+
+Prefer on-device OCR where practical.
+
+Always show the extracted information for manual confirmation.
+
+Do not automatically create financial records from uncertain OCR results.
+
+Handle Bangla and English receipt limitations gracefully.
+
+Receipt images must remain private.
+
+==================================================
+12. IMPORT AND MIGRATION CENTER
+==================================================
+
+Create a dedicated Import Center.
+
+Support:
+
+- CSV transaction import.
+- Excel import where technically feasible.
+- Standardized bank statement CSV import.
+- Supported PDF statement extraction where feasible.
+- Migration from common expense tracker exports.
+- Manual column mapping.
+- Duplicate detection.
+- Import preview.
+- Validation errors.
+- Import history.
+- Rollback where possible.
+
+Never assume all bank statement formats are identical.
+
+Never ask users for bank passwords or banking credentials.
+
+Do not connect directly to financial institutions without authorized APIs.
+
+==================================================
+13. CATEGORY MANAGEMENT
+==================================================
+
+Create default expense and income categories.
+
+Allow:
+
+- Custom categories.
+- Subcategories.
+- Icons.
+- Colors.
+- Category budgets.
+- Category-level reports.
+- Category renaming.
+- Category archiving.
+
+Preserve historical records.
+
+==================================================
+14. MULTIPLE ACCOUNTS
+==================================================
+
+Support:
+
+- Cash.
+- Bank.
+- bKash.
+- Nagad.
+- Rocket.
+- Savings.
+- Credit card.
+- Custom accounts.
+
+Each account supports:
+
+- Opening balance.
+- Current balance.
+- Currency.
+- Transaction history.
+- Account-specific reports.
+- Transfers.
+- Custom icon.
+
+These are manual financial tracking labels, not direct banking integrations.
+
+Transfers must not be counted as income or expenses.
+
+==================================================
+15. MULTI-CURRENCY ENGINE
+==================================================
+
+Support multiple currencies.
+
+Each transaction must retain:
+
+- Original amount.
+- Original currency.
+- Reporting amount.
+- Reporting currency.
+- Exchange rate used.
+- Exchange rate date.
+
+Allow:
+
+- Manual exchange rates.
+- Optional external exchange-rate service.
+- Historical rate preservation.
+- Multi-currency accounts.
+- Currency-aware reports.
+
+Never silently combine different currencies without conversion.
+
+Never rewrite historical transaction amounts when exchange rates change.
+
+==================================================
+16. ADVANCED BUDGETING ENGINE
+==================================================
+
+Implement:
+
+- Monthly budgets.
+- Weekly budgets.
+- Custom-period budgets.
+- Category budgets.
+- Overall spending budgets.
+- Budget rollover.
+- Budget history.
+- Spending limits.
+- Budget warnings.
+- Planned versus actual expenses.
+
+Support configurable alerts at 50%, 75%, 90% and 100%.
+
+ZERO-BASED BUDGETING:
+
+Provide an optional budgeting mode inspired by zero-based budgeting.
+
+Users can assign available income to categories.
+
+Show:
+
+- Assigned money.
+- Unassigned money.
+- Spent money.
+- Remaining money.
+
+Do not force this budgeting method on users.
+
+FLEXIBLE BUDGETING:
+
+Provide optional grouping into:
+
+- Fixed expenses.
+- Flexible expenses.
+- Non-monthly expenses.
+
+Allow users to choose the budgeting method they prefer.
+
+==================================================
+17. SAFE-TO-SPEND CALCULATOR
+==================================================
+
+Build a Safe-to-Spend feature.
+
+Estimate the user's daily available spending amount using:
+
+- Available account balance.
+- Remaining budget.
+- Upcoming bills.
+- Planned recurring expenses.
+- User-defined savings allocations.
+- Days remaining in the selected period.
+
+Display the calculation transparently.
+
+Allow users to adjust the calculation method.
+
+Never describe this estimate as guaranteed available money.
+
+==================================================
+18. CASH FLOW FORECASTING
+==================================================
+
+Build a forecast engine.
+
+Use:
+
+- Historical spending.
+- Scheduled income.
+- Recurring expenses.
+- Upcoming bills.
+- Budget allocations.
+
+Show:
+
+- Expected income.
+- Expected expenses.
+- Expected balance.
+- Upcoming high-expense periods.
+- Forecast confidence.
+
+Separate confirmed records from estimates.
+
+Allow users to disable forecasting.
+
+Never present predictions as guaranteed financial outcomes.
+
+==================================================
+19. BILL AND SUBSCRIPTION MANAGER
+==================================================
+
+Implement:
+
+- Recurring payments.
+- Subscriptions.
+- Utility bills.
+- Rent.
+- Salary.
+- Other recurring income.
+
+Support daily, weekly, monthly, yearly and custom schedules.
+
+Include:
+
+- Due date.
+- Reminder.
+- Paid/unpaid status.
+- Upcoming.
+- Overdue.
+- Pause.
+- Resume.
+- End date.
+- Payment history.
+
+A reminder must never automatically mark an external payment as completed.
+
+Show estimated monthly and annual subscription costs.
+
+==================================================
+20. FINANCIAL CALENDAR
+==================================================
+
+Create a fully interactive financial calendar.
+
+Display:
+
+- Income.
+- Expenses.
+- Bills.
+- Recurring payments.
+- Debt due dates.
+- Credit card due dates.
+- Savings contributions.
+
+Support daily, weekly and monthly views.
+
+Allow date-based filtering.
+
+==================================================
+21. DEBT AND LENDING MANAGER
+==================================================
+
+Add a dedicated lending and borrowing system.
+
+Support:
+
+- Money lent to someone.
+- Money borrowed from someone.
+- Person name.
+- Original amount.
+- Remaining amount.
+- Partial repayments.
+- Due date.
+- Notes.
+- Transaction history.
+- Settlement status.
+
+Show:
+
+- Total money owed to the user.
+- Total money the user owes.
+- Overdue records.
+- Upcoming repayments.
+
+Generate shareable receipts or statements.
+
+Do not automatically modify bank balances.
+
+All debt-related cash movements must be recorded transparently.
+
+==================================================
+22. CREDIT CARD TRACKER
+==================================================
+
+Implement manual credit card tracking.
+
+Features:
+
+- Card name.
+- Credit limit.
+- Available credit.
+- Outstanding balance.
+- Statement date.
+- Due date.
+- Minimum payment.
+- Payment history.
+- Alerts.
+
+Prevent credit card purchases and credit card repayments from being counted twice in spending reports.
+
+Clearly distinguish card debt from cash account balances.
+
+Do not request card numbers, CVV or banking credentials.
+
+==================================================
+23. SHARED EXPENSE BOOKS
+==================================================
+
+Create optional shared financial books.
+
+Use cases:
+
+- Family expenses.
+- Shared household expenses.
+- Group trips.
+- Shared projects.
+- Roommates.
+
+Features:
+
+- Create shared book.
+- Invite members.
+- Member permissions.
+- Shared transactions.
+- Shared budgets.
+- Member contributions.
+- Expense splitting.
+- Settlement calculator.
+- Shared activity history.
+
+SMART SETTLEMENT:
+
+Calculate a practical set of repayments that reduces the number of payments required to settle group balances.
+
+Display the calculation transparently.
+
+Shared financial data must have strict access controls.
+
+Personal financial books must remain private by default.
+
+==================================================
+24. FINANCIAL ANALYTICS
+==================================================
+
+Create a powerful analytics engine.
+
+Include:
+
+- Income versus expenses.
+- Daily spending.
+- Weekly spending.
+- Monthly trends.
+- Yearly trends.
+- Category analysis.
+- Account analysis.
+- Merchant analysis.
+- Cash flow.
+- Savings trends.
+- Budget performance.
+- Recurring expense analysis.
+- Debt overview.
+- Credit card overview.
+
+Include:
+
+- Interactive charts.
+- Spending heatmaps.
+- Previous-period comparison.
+- Highest expense days.
+- Average daily spending.
+- Expense distribution.
+
+Tapping any chart segment should reveal the relevant transaction records.
+
+==================================================
+25. FINANCIAL REPORT BUILDER
+==================================================
+
+Create a customizable report builder.
+
+Allow users to choose:
+
+- Date range.
+- Accounts.
+- Categories.
+- Transaction types.
+- Merchants.
+- Currency.
+
+Export:
+
+- CSV.
+- PDF.
+- Excel where supported.
+
+Include:
+
+- Monthly report.
+- Yearly report.
+- Custom report.
+- Account statement.
+- Category report.
+- Debt statement.
+- Shared expense statement.
+
+Reports must use actual financial records.
+
+==================================================
+26. SMART FINANCIAL INSIGHTS
+==================================================
+
+Develop a local-first insights engine.
+
+Examples:
+
+- Spending increased by a measured percentage.
+- Highest spending category.
+- Unusual transaction amount.
+- Upcoming financial commitments.
+- Budget risk.
+- Savings progress.
+- Recurring payment concentration.
+
+Explain the underlying calculations.
+
+Separate factual results from recommendations.
+
+Do not invent records.
+
+Do not require a paid AI API for core calculations.
+
+Optional AI-based explanations must be clearly separated from deterministic financial calculations.
+
+==================================================
+27. SAVINGS GOALS
+==================================================
+
+Implement:
+
+- Multiple savings goals.
+- Target amounts.
+- Target dates.
+- Contributions.
+- Withdrawals.
+- Progress.
+- Goal history.
+- Goal categories.
+- Completed goals.
+
+Allow optional goal-specific budgets.
+
+==================================================
+28. FINANCIAL JOURNAL
+==================================================
+
+Create the unique handwritten-style digital financial journal.
+
+Features:
+
+- Daily financial notes.
+- Spending reflections.
+- Transaction-linked notes.
+- Date-based entries.
+- Search.
+- Attachments.
+- Beautiful notebook presentation.
+
+Keep the journal focused on financial activity.
+
+==================================================
+29. PRIVACY AND PERSONAL PROTECTION
+==================================================
+
+Implement:
+
+- PIN lock.
+- Biometric unlock where supported.
+- Privacy mode.
+- Hide balance.
+- Hide transaction amounts.
+- Screenshot protection option.
+- Auto-lock timeout.
+- Secure local database.
+- Secure backup.
+
+Use an appropriate encryption solution for sensitive local data.
+
+Do not rely on a simple UI PIN as database encryption.
+
+Avoid exposing sensitive information in notifications, logs, widgets or app previews.
+
+Provide a clear privacy settings interface.
+
+==================================================
+30. HOME SCREEN WIDGETS
+==================================================
+
+Implement Android home-screen widgets where supported.
+
+Possible widgets:
+
+- Today's spending.
+- Current balance.
+- Monthly budget.
+- Safe-to-spend amount.
+- Upcoming bills.
+- Quick-add expense.
+
+Allow privacy settings to hide sensitive values.
+
+Widgets must update efficiently and respect user preferences.
+
+==================================================
+31. ADVANCED BACKUP AND RESTORE
+==================================================
+
+Implement:
+
+- Local backup.
+- Exportable backup file.
+- Backup encryption.
+- Backup versioning.
+- Restore preview.
+- Conflict warnings.
+- Selective restore where feasible.
+- Automatic cloud backup.
+- Backup status.
+
+Allow users to keep control over their backup files.
+
+Never overwrite current data without clear confirmation.
+
+==================================================
+32. REWARDED ADVERTISEMENT SYSTEM
+==================================================
+
+Use the official Google Mobile Ads SDK with an appropriate supported implementation.
+
+Create a dedicated Rewards Center.
+
+Optional rewards may include:
+
+- Temporary premium themes.
+- Additional visual customization.
+- Extra dashboard layouts.
+- Optional report enhancements.
+- Decorative assets.
+
+Requirements:
+
+- No forced ads.
+- No ads during transaction entry.
+- No interruption of financial workflows.
+- Reward only on verified completion.
+- Prevent duplicate reward callbacks.
+- Test advertisements during development.
+- Handle unavailable ads.
+- Respect consent and privacy.
+- Keep essential finance functionality free.
+
+Do not sell access to basic financial records.
+
+Production ad configuration must be documented separately and use an appropriately authorized account owner.
+
+==================================================
+33. NOTIFICATIONS
+==================================================
+
+Implement optional reminders for:
+
+- Upcoming bills.
+- Recurring payments.
+- Budget warnings.
+- Savings milestones.
+- Debt due dates.
+- Credit card payments.
+- Expense recording reminders.
+- Weekly and monthly summaries.
+
+Allow full customization.
+
+Respect Android notification permissions.
+
+==================================================
+34. FIREBASE AND CLOUD BACKEND
+==================================================
+
+Implement appropriate Firebase services.
+
+Preferred:
+
+- Firebase Authentication.
+- Cloud Firestore.
+- Firebase Storage where necessary.
+- Firebase App Check where supported.
+- Appropriate backend functions for sensitive operations.
+
+Requirements:
+
+- User-specific access control.
+- Secure database rules.
+- Offline synchronization.
+- Conflict resolution.
+- Revision tracking.
+- Retry queues.
+- Safe data migration.
+- Account deletion.
+- Private attachment access.
+
+Never trust frontend-only authorization.
+
+Never claim a cloud write succeeded before confirmation.
+
+Document all external setup requirements and potential costs.
+
+==================================================
+35. SECURITY ARCHITECTURE
+==================================================
+
+Implement:
+
+- Authentication validation.
+- Authorization.
+- Data isolation.
+- Database rules.
+- Input validation.
+- Secure storage.
+- Safe image uploads.
+- Request validation.
+- Rate limiting where relevant.
+- Duplicate operation protection.
+- Secure account deletion.
+- Privacy-aware logging.
+
+Test unauthorized access between different users.
+
+Do not expose private credentials.
+
+==================================================
+36. USER SETTINGS
+==================================================
+
+Include:
+
+- Language.
+- Currency.
+- Theme.
+- Number format.
+- Date format.
+- Profile.
+- Dashboard customization.
+- Privacy mode.
+- App lock.
+- Notifications.
+- Accounts.
+- Categories.
+- Backup.
+- Import.
+- Export.
+- Account deletion.
+- Privacy policy.
+- Terms.
+- About.
+- EdgarWorks developer information.
+
+==================================================
+37. TECHNICAL ARCHITECTURE
+==================================================
+
+First inspect the Google AI Studio development environment.
+
+Choose an architecture that can actually deliver the requested Android product.
+
+For native Android:
+
+- Kotlin.
+- Jetpack Compose.
+- MVVM.
+- Room.
+- Firebase.
+- Coroutines and Flow.
+- Reliable dependency management.
+
+If the environment is web-first:
+
+- TypeScript.
+- Responsive mobile-first application.
+- IndexedDB or another appropriate persistent database.
+- Firebase integration.
+- Offline-first architecture.
+- Proper Android packaging strategy.
+
+Do not pretend a web prototype is a fully native application.
+
+All monetary values must use integer minor units or precise decimal arithmetic.
+
+Never use floating-point arithmetic for financial balances.
+
+Preserve original currency and historical exchange rates.
+
+==================================================
+38. PERFORMANCE
+==================================================
+
+Optimize for mid-range Android devices.
+
+Requirements:
+
+- Fast startup.
+- Smooth animations.
+- Efficient database queries.
+- Optimized charts.
+- Lazy loading.
+- Efficient image handling.
+- Limited background processing.
+- Low memory consumption.
+- Responsive interface.
+- Reduced-motion support.
+
+==================================================
+39. ACCESSIBILITY
+==================================================
+
+Support:
+
+- Readable text.
+- Appropriate contrast.
+- Large text.
+- Screen readers.
+- Accessible labels.
+- Touch-friendly controls.
+- Bangla typography.
+- Reduced motion.
+- Clear error messages.
+
+==================================================
+40. TESTING AND QUALITY ASSURANCE
+==================================================
+
+Create actual unit, integration, UI and security tests.
+
+Test:
+
+- Income.
+- Expenses.
+- Transfers.
+- Refunds.
+- Debt.
+- Credit card accounting.
+- Currency conversion.
+- Budget calculations.
+- Safe-to-spend.
+- Cash-flow forecasts.
+- Recurring transactions.
+- Receipt OCR.
+- Imports.
+- Duplicate detection.
+- Group settlements.
+- Local database.
+- Cloud sync.
+- Google authentication.
+- Guest mode.
+- Account deletion.
+- Language switching.
+- Privacy mode.
+- Biometric lock.
+- Reward verification.
+- Backup restoration.
+
+Test important financial edge cases.
+
+Never mark a test successful unless it actually ran.
+
+==================================================
+41. DEVELOPMENT MILESTONES
+==================================================
+
+M0: Environment inspection and architecture.
+M1: Brand identity and design system.
+M2: Splash screen, motion system and onboarding.
+M3: Complete Bangla and English localization.
+M4: Authentication and guest mode.
+M5: Local database and offline engine.
+M6: Core transaction management.
+M7: Categories and multiple accounts.
+M8: Financial dashboard.
+M9: Budgeting and zero-based budgeting.
+M10: Safe-to-spend and cash-flow forecasting.
+M11: Recurring payments and subscriptions.
+M12: Debt and credit card management.
+M13: Receipt scanning and import center.
+M14: Analytics and report builder.
+M15: Savings goals and financial journal.
+M16: Shared expense books and settlement.
+M17: Privacy, widgets and backup.
+M18: Rewarded ads.
+M19: Firebase synchronization and security.
+M20: Notifications and personalization.
+M21: Complete testing and optimization.
+M22: Production preparation and Android release.
+
+At every milestone:
+
+1. Inspect existing code.
+2. Implement actual functionality.
+3. Run relevant tests.
+4. Fix errors.
+5. Preserve working features.
+6. Verify integrations.
+7. Report completed features.
+8. Report partially completed features.
+9. Report missing features.
+10. Document external configuration.
+11. Identify the next milestone.
+
+Do not skip milestones silently.
+
+Do not create fake functionality.
+
+Do not replace working functionality with placeholders.
+
+Do not proceed to the next milestone until the current milestone is verified.
+
+==================================================
+42. FINAL PRODUCT REQUIREMENTS
+==================================================
+
+The final Hisab-হিসাব application must include:
+
+- Premium digital handwritten design.
+- Professional motion graphics.
+- Animated branded splash screen.
+- Edgar creator credit.
+- EdgarWorks identity.
+- Complete Bangla and English.
+- Google authentication.
+- Guest mode.
+- Offline-first database.
+- Advanced transaction management.
+- Smart calculator.
+- Voice entry.
+- Receipt OCR.
+- Import and migration.
+- Multiple accounts.
+- Multi-currency.
+- Advanced budgets.
+- Zero-based budgeting option.
+- Safe-to-spend.
+- Cash-flow forecasting.
+- Recurring bills.
+- Subscription management.
+- Financial calendar.
+- Debt management.
+- Credit card tracking.
+- Shared expense books.
+- Smart settlement.
+- Analytics.
+- Custom reports.
+- Financial insights.
+- Savings goals.
+- Digital financial journal.
+- Privacy mode.
+- App lock.
+- Widgets.
+- Backup and restore.
+- Optional rewarded ads.
+- Firebase synchronization.
+- Strong security.
+- Testing.
+- Android production readiness.
+
+FINAL DIRECTIVE:
+
+Build a genuinely exceptional financial tracking product.
+
+Do not simply produce screens.
+
+Implement the actual application architecture and working features.
+
+Prioritize correctness, usability, performance, security, privacy and visual excellence.
+
+Do not attempt to implement every feature as one massive unverified code dump.
+
+Start with MILESTONE 0.
+
+Inspect the development environment and explain the proposed architecture.
+
+Begin building Hisab-হিসাব by EdgarWorks now.

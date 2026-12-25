@@ -1,0 +1,115 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User preferences and cloud profile isolated per user",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "User display name" },
+        "languageCode": { "type": "string", "enum": ["en", "bn"] },
+        "defaultCurrency": { "type": "string", "description": "ISO currency code e.g. BDT" },
+        "themeMode": { "type": "string", "enum": ["system", "light", "dark"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "languageCode", "defaultCurrency", "themeMode", "createdAt", "updatedAt"]
+    },
+    "Account": {
+      "title": "Account",
+      "description": "Manual financial tracking account (Cash, Bank, bKash, Nagad, Rocket, Savings, Credit Card)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "accountType": { "type": "string", "enum": ["CASH", "BANK", "BKASH", "NAGAD", "ROCKET", "SAVINGS", "CREDIT_CARD", "CUSTOM"] },
+        "currency": { "type": "string" },
+        "openingBalanceMinor": { "type": "integer" },
+        "creditLimitMinor": { "type": "integer" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "accountType", "currency", "openingBalanceMinor", "archived", "createdAt", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Financial transaction stored in integer minor units with multi-currency fidelity",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "txType": { "type": "string", "enum": ["EXPENSE", "INCOME", "TRANSFER", "REFUND", "ADJUSTMENT", "DEBT_RECEIVED", "DEBT_REPAYMENT", "CREDIT_CARD_PAYMENT"] },
+        "amountMinor": { "type": "integer" },
+        "originalCurrency": { "type": "string" },
+        "reportingAmountMinor": { "type": "integer" },
+        "reportingCurrency": { "type": "string" },
+        "exchangeRate": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "accountId": { "type": "string" },
+        "toAccountId": { "type": "string" },
+        "txTimestampMillis": { "type": "integer" },
+        "description": { "type": "string" },
+        "merchant": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "txType", "amountMinor", "originalCurrency", "reportingAmountMinor", "reportingCurrency", "exchangeRate", "accountId", "txTimestampMillis", "createdAt", "updatedAt"]
+    },
+    "Budget": {
+      "title": "Budget",
+      "description": "Spending limit and zero-based allocation rule",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "period": { "type": "string", "enum": ["MONTHLY", "WEEKLY", "CUSTOM"] },
+        "limitMinor": { "type": "integer" },
+        "assignedMinor": { "type": "integer" },
+        "groupType": { "type": "string", "enum": ["FIXED", "FLEXIBLE", "NON_MONTHLY"] },
+        "rollover": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "period", "limitMinor", "assignedMinor", "groupType", "rollover", "createdAt", "updatedAt"]
+    },
+    "JournalEntry": {
+      "title": "JournalEntry",
+      "description": "Handwritten-style financial journal note",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "mood": { "type": "string" },
+        "entryDateMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "content", "mood", "entryDateMillis", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user settings and profile document"
+    },
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/Account" },
+      "description": "User's private financial accounts"
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "User's private financial transactions"
+    },
+    "/users/{userId}/budgets/{budgetId}": {
+      "schema": { "$ref": "#/entities/Budget" },
+      "description": "User's private budget records"
+    },
+    "/users/{userId}/journal/{entryId}": {
+      "schema": { "$ref": "#/entities/JournalEntry" },
+      "description": "User's private financial journal entries"
+    }
+  }
+}
