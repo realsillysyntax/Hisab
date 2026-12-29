@@ -215,15 +215,17 @@ object SocialDomainRules {
     }
 }
 
-class SocialRepository(private val db: FirebaseFirestore) {
-    constructor(context: Context) : this(
+class SocialRepository private constructor(private val dbProvider: () -> FirebaseFirestore) {
+    private val db: FirebaseFirestore by lazy { dbProvider() }
+    constructor(db: FirebaseFirestore) : this({ db })
+    constructor(context: Context) : this({
         FirebaseFirestore.getInstance(
             context.applicationContext.getString(R.string.firestore_database_id)
         )
-    )
+    })
 
     private fun requireUid(): String =
-        Firebase.auth.currentUser?.uid?.takeIf { it.isNotBlank() }
+        runCatching { Firebase.auth.currentUser?.uid }.getOrNull()?.takeIf { it.isNotBlank() }
             ?: throw IllegalStateException("Google Sign-In required for social features.")
 
     suspend fun ensureHisabIdAndProfile(

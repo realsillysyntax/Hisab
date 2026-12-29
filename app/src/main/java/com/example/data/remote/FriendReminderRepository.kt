@@ -112,12 +112,14 @@ object FriendReminderRules {
  * server-side Cloud Function trigger watching `/friendReminders/{id}` and dispatching to
  * `/users/{toUid}/fcmTokens/{tokenId}` using Firebase Admin SDK—no FCM server key is ever shipped in the APK.
  */
-class FriendReminderRepository(private val db: FirebaseFirestore) {
-    constructor(context: Context) : this(
+class FriendReminderRepository private constructor(private val dbProvider: () -> FirebaseFirestore) {
+    private val db: FirebaseFirestore by lazy { dbProvider() }
+    constructor(db: FirebaseFirestore) : this({ db })
+    constructor(context: Context) : this({
         FirebaseFirestore.getInstance(
             context.applicationContext.getString(R.string.firestore_database_id)
         )
-    )
+    })
 
     private fun currentUid(): String? = runCatching { Firebase.auth.currentUser?.uid }.getOrNull()
 

@@ -23,7 +23,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.AutoStories
+import com.example.i18n.aiAgentStringsFor
 import androidx.compose.material.icons.outlined.CardGiftcard
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.CloudOff
@@ -82,6 +84,7 @@ fun MoreHubScreen(
     onOpenThemes: () -> Unit = {},
     onOpenRewards: () -> Unit = {},
     onOpenFriends: () -> Unit = {},
+    onOpenAiAgent: () -> Unit = {},
 ) {
     val s = state.strings
     val fs = friendsAndTransitionStringsFor(state.prefs.language)
@@ -252,6 +255,69 @@ fun MoreHubScreen(
                     )
                 }
             }
+            }
+        }
+
+        // Featured Agentic AI Workspace Card (Text, Voice & Real-Time Call)
+        item {
+            val aiStrings = aiAgentStringsFor(state.prefs.language)
+            HisabStaggeredReveal(index = 1) {
+                HisabCard(
+                    onClick = onOpenAiAgent,
+                    glass = true,
+                    elevated = true,
+                    contentPadding = 16.dp,
+                    modifier = Modifier
+                        .velocityTilt(maxDegrees = 4.0f)
+                        .testTag("more_ai_agent_card"),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(extra.primarySoft)
+                                    .border(1.dp, extra.primary.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.AutoAwesome,
+                                    contentDescription = aiStrings.moreCardTitle,
+                                    tint = extra.primary,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                            Spacer(Modifier.width(14.dp))
+                            Column {
+                                HisabText(
+                                    text = aiStrings.moreCardTitle,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = extra.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                HisabText(
+                                    text = aiStrings.moreCardSubtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = extra.textSecondary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                            contentDescription = aiStrings.moreCardTitle,
+                            tint = extra.textSecondary,
+                        )
+                    }
+                }
             }
         }
 

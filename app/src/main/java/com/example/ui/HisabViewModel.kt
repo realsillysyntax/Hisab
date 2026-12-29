@@ -5,6 +5,10 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.ai.AgentNavDestination
+import com.example.ai.data.AiVaultRepository
+import com.example.ai.security.AndroidKeystoreSecretCipher
+import com.example.ai.tools.HisabAgentActionBridge
 import com.example.core.BudgetAnalyticsEngine
 import com.example.core.BudgetMetrics
 import com.example.core.CsvParsedRow
@@ -242,6 +246,7 @@ class HisabViewModel(
     private val socialRepo: SocialRepository? = null,
     private val friendReminderRepo: FriendReminderRepository? = null,
     private val appContext: Context? = null,
+    private val aiVaultRepo: AiVaultRepository? = null,
 ) : ViewModel() {
 
     private val metaState = MutableStateFlow(MetaState(user = HisabAuthManager.currentUser))
@@ -1427,6 +1432,7 @@ class HisabViewModel(
                 cloudSync.deleteUserCloudRoot()
             }
             repository.clearAllLocalData()
+            aiVaultRepo?.wipeAllVaultData()
             repository.ensureSeeded()
             metaState.value = metaState.value.copy(statusBanner = uiState.value.strings.dataCleared)
         }
@@ -2127,6 +2133,264 @@ class HisabViewModel(
     suspend fun exportCsvString(): String = repository.buildCsvStatement()
     suspend fun exportJsonBackup(): String = repository.buildJsonBackup()
 
+    private val agentActionBridge: HisabAgentActionBridge = object : HisabAgentActionBridge {
+        override fun currentState(): HisabUiState = uiState.value
+
+        override suspend fun saveTransaction(tx: TransactionEntity) {
+            repository.saveTransaction(tx)
+            prefsRepo.rememberLastEntryDefaults(tx.accountId, tx.categoryId)
+            prefsRepo.ensureFirstTrackingDateInitialized(tx.txTimestampMillis)
+        }
+
+        override suspend fun deleteTransaction(tx: TransactionEntity) {
+            repository.deleteTransaction(tx)
+        }
+
+        override suspend fun saveAccount(account: AccountEntity) {
+            repository.saveAccount(account)
+        }
+
+        override suspend fun saveBudget(budget: BudgetEntity) {
+            repository.saveBudget(budget)
+        }
+
+        override suspend fun deleteBudget(id: String) {
+            repository.deleteBudget(id)
+        }
+
+        override suspend fun saveBill(bill: RecurringBillEntity) {
+            repository.saveBill(bill)
+        }
+
+        override suspend fun markBillPaid(bill: RecurringBillEntity) {
+            val cal = Calendar.getInstance().apply { timeInMillis = bill.nextDueMillis }
+            when (bill.schedule) {
+                "DAILY" -> cal.add(Calendar.DAY_OF_YEAR, 1)
+                "WEEKLY" -> cal.add(Calendar.WEEK_OF_YEAR, 1)
+                "YEARLY" -> cal.add(Calendar.YEAR, 1)
+                else -> cal.add(Calendar.MONTH, 1)
+            }
+            repository.saveBill(bill.copy(nextDueMillis = cal.timeInMillis, lastPaidMillis = System.currentTimeMillis()))
+            repository.saveTransaction(
+                TransactionEntity(
+                    id = "tx_${UUID.randomUUID().toString().replace("-", "").take(12)}",
+                    txType = bill.billType,
+                    amountMinor = bill.amountMinor,
+                    originalCurrency = bill.currency,
+                    reportingAmountMinor = bill.amountMinor,
+                    reportingCurrency = uiState.value.prefs.defaultCurrency,
+                    exchangeRate = "1.00",
+                    categoryId = bill.categoryId ?: if (bill.billType == "INCOME") "cat_salary" else "cat_bills",
+                    accountId = bill.accountId,
+                    description = bill.title,
+                    merchant = bill.title,
+                )
+            )
+        }
+
+        override suspend fun deleteBill(id: String) {
+            repository.deleteBill(id)
+        }
+
+        override suspend fun saveDebt(debt: DebtEntity) {
+            repository.saveDebt(debt)
+        }
+
+        override suspend fun recordDebtRepayment(debt: DebtEntity, repayMinor: Long, accountId: String) {
+            val newRemaining = (debt.remainingMinor - repayMinor).coerceAtLeast(0L)
+            repository.saveDebt(debt.copy(remainingMinor = newRemaining, settled = newRemaining == 0L))
+            val txType = if (debt.direction == "LENT") "DEBT_RECEIVED" else "DEBT_REPAYMENT"
+            repository.saveTransaction(
+                TransactionEntity(
+                    id = "tx_${UUID.randomUUID().toString().replace("-", "").take(12)}",
+                    txType = txType,
+                    amountMinor = repayMinor,
+                    originalCurrency = debt.currency,
+                    reportingAmountMinor = repayMinor,
+                    reportingCurrency = uiState.value.prefs.defaultCurrency,
+                    exchangeRate = "1.00",
+                    accountId = accountId,
+                    description = "${debt.personName} (${debt.direction})",
+                    notes = "Debt repayment linked to ${debt.personName}",
+                )
+            )
+        }
+
+        override suspend fun deleteDebt(id: String) {
+            repository.deleteDebt(id)
+        }
+
+        override suspend fun saveGoal(goal: SavingsGoalEntity) {
+            repository.saveGoal(goal)
+        }
+
+        override suspend fun adjustGoal(goal: SavingsGoalEntity, deltaMinor: Long) {
+            val next = (goal.savedMinor + deltaMinor).coerceAtLeast(0L)
+            repository.saveGoal(goal.copy(savedMinor = next, completed = next >= goal.targetMinor))
+        }
+
+        override suspend fun deleteGoal(id: String) {
+            repository.deleteGoal(id)
+        }
+
+        override suspend fun saveJournal(entry: JournalEntryEntity) {
+            repository.saveJournal(entry)
+        }
+
+        override suspend fun deleteJournal(id: String) {
+            repository.deleteJournal(id)
+        }
+
+        override suspend fun createSharedGroup(
+            name: String,
+            isTwoPerson: Boolean,
+            otherMemberNames: List<String>,
+        ): SharedGroupEntity? {
+            val cleanName = name.trim()
+            if (cleanName.isBlank()) return null
+            val st = uiState.value
+            val ownerUid = st.currentUser?.uid ?: ""
+            val ownerName = st.effectiveDisplayName
+            val ownerKey = if (ownerUid.isNotBlank()) ownerUid else "self"
+            val groupId = "grp_${UUID.randomUUID().toString().replace("-", "").take(12)}"
+            val now = System.currentTimeMillis()
+            val ownerMember = SharedGroupMemberEntity(
+                id = "mem_${UUID.randomUUID().toString().replace("-", "").take(10)}",
+                groupId = groupId,
+                memberKey = ownerKey,
+                uid = ownerUid.takeIf { it.isNotBlank() },
+                displayName = ownerName,
+                hisabId = st.socialState.myHisabId.ifBlank { st.prefs.hisabId },
+                role = SharedExpenseEngine.ROLE_OWNER,
+                joinedAtMillis = now,
+            )
+            val others = otherMemberNames
+                .map { it.trim() }
+                .filter { it.isNotBlank() && !it.equals(ownerName, ignoreCase = true) }
+                .distinct()
+                .let { if (isTwoPerson) it.take(1) else it }
+                .mapIndexed { idx, mName ->
+                    SharedGroupMemberEntity(
+                        id = "mem_${UUID.randomUUID().toString().replace("-", "").take(10)}",
+                        groupId = groupId,
+                        memberKey = SharedExpenseEngine.sanitizeMemberKey(mName, null),
+                        uid = null,
+                        displayName = mName,
+                        hisabId = "",
+                        role = SharedExpenseEngine.ROLE_MEMBER,
+                        joinedAtMillis = now + idx + 1,
+                    )
+                }
+            val group = SharedGroupEntity(
+                id = groupId,
+                name = cleanName,
+                currency = st.prefs.defaultCurrency,
+                ownerUid = ownerUid,
+                ownerName = ownerName,
+                isTwoPerson = isTwoPerson,
+                createdAtMillis = now,
+                updatedAtMillis = now,
+            )
+            repository.saveSharedGroup(group, listOf(ownerMember) + others)
+            return group
+        }
+
+        override suspend fun addSharedGroupExpense(
+            group: SharedGroupEntity,
+            title: String,
+            paidBy: SharedGroupMemberEntity,
+            amountMinor: Long,
+            notes: String,
+        ) {
+            val st = uiState.value
+            val members = st.sharedGroupMembers.filter { it.groupId == group.id }
+            val shares = SharedExpenseEngine.splitEqually(
+                amountMinor,
+                members.map { it.memberKey to it.displayName },
+            )
+            val exp = SharedGroupExpenseEntity(
+                id = "sexp_${UUID.randomUUID().toString().replace("-", "").take(12)}",
+                groupId = group.id,
+                title = title.trim().ifBlank { st.strings.sharedExpenseDefaultTitle },
+                paidByMemberKey = paidBy.memberKey,
+                paidByName = paidBy.displayName,
+                amountMinor = amountMinor,
+                splitMode = SharedExpenseEngine.SPLIT_EQUAL,
+                sharesJson = SharedExpenseEngine.serializeShares(shares),
+                notes = notes.trim(),
+                timestampMillis = System.currentTimeMillis(),
+                createdByUid = st.currentUser?.uid.orEmpty(),
+            )
+            repository.saveSharedGroupExpense(exp)
+        }
+
+        override suspend fun recordSharedSettlement(
+            group: SharedGroupEntity,
+            fromMember: SharedGroupMemberEntity,
+            toMember: SharedGroupMemberEntity,
+            amountMinor: Long,
+            note: String,
+        ) {
+            val st = uiState.value
+            val settlement = SharedGroupSettlementEntity(
+                id = "set_${UUID.randomUUID().toString().replace("-", "").take(12)}",
+                groupId = group.id,
+                fromMemberKey = fromMember.memberKey,
+                fromName = fromMember.displayName,
+                toMemberKey = toMember.memberKey,
+                toName = toMember.displayName,
+                amountMinor = amountMinor,
+                note = note.trim(),
+                timestampMillis = System.currentTimeMillis(),
+                recordedByUid = st.currentUser?.uid.orEmpty(),
+            )
+            repository.saveSharedGroupSettlement(settlement)
+        }
+
+        override suspend fun navigateTo(destination: AgentNavDestination) {
+            aiAgent?.dispatchNavigation(destination)
+        }
+
+        override suspend fun setLanguage(language: AppLanguage) {
+            prefsRepo.setLanguage(language)
+        }
+
+        override suspend fun setCurrency(currencyCode: String) {
+            prefsRepo.setCurrency(currencyCode)
+        }
+
+        override suspend fun setThemeMode(mode: ThemeMode) {
+            prefsRepo.setThemeMode(mode)
+        }
+
+        override suspend fun setPrivacyMode(enabled: Boolean) {
+            prefsRepo.setPrivacyMode(enabled)
+        }
+
+        override suspend fun setBanglaDigits(enabled: Boolean) {
+            prefsRepo.setBanglaDigits(enabled)
+        }
+
+        override suspend fun setExperienceProfile(profile: ExperienceProfile) {
+            setExperienceProfile(profile, triggerAnimation = true)
+        }
+    }
+
+    val aiAgent: AiAgentController? = aiVaultRepo?.let { vault ->
+        AiAgentController(
+            scope = viewModelScope,
+            vaultRepo = vault,
+            actionBridge = agentActionBridge,
+            appContext = appContext,
+            onStatusBanner = { msg -> showStatusBanner(msg) },
+        )
+    }
+
+    override fun onCleared() {
+        aiAgent?.release()
+        super.onCleared()
+    }
+
     companion object {
         fun provideFactory(context: Context): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
@@ -2140,7 +2404,11 @@ class HisabViewModel(
                 val adManager = AdMobRewardedAdManager(appCtx)
                 val social = SocialRepository(appCtx)
                 val friendReminders = FriendReminderRepository(appCtx)
-                return HisabViewModel(repo, prefs, cloud, adManager, social, friendReminders, appCtx) as T
+                val aiVault = AiVaultRepository(
+                    dao = db.aiAgentDao(),
+                    cipher = AndroidKeystoreSecretCipher.create(appCtx),
+                )
+                return HisabViewModel(repo, prefs, cloud, adManager, social, friendReminders, appCtx, aiVault) as T
             }
         }
     }

@@ -34,7 +34,13 @@ private tailrec fun Context?.findActivity(): Activity? = when (this) {
 
 object HisabAuthManager {
     val auth: FirebaseAuth get() = Firebase.auth
-    val currentUser: FirebaseUser? get() = Firebase.auth.currentUser
+    val currentUser: FirebaseUser? get() = runCatching { Firebase.auth.currentUser }.getOrNull()
+
+    private fun resolveDefaultWebClientId(context: Context): String? {
+        val resId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
+        if (resId == 0) return null
+        return runCatching { context.getString(resId) }.getOrNull()?.takeIf { it.isNotBlank() }
+    }
 
     /**
      * Silent auto sign-in using GetGoogleIdOption in its own single-option request.
@@ -46,7 +52,7 @@ object HisabAuthManager {
         onUnauthenticated: () -> Unit,
         scope: CoroutineScope,
     ) {
-        val existing = Firebase.auth.currentUser
+        val existing = currentUser
         if (existing != null) {
             onAuthSuccess(existing)
             return
@@ -55,9 +61,7 @@ object HisabAuthManager {
             onUnauthenticated()
             return
         }
-        val clientId = try {
-            context.getString(R.string.default_web_client_id)
-        } catch (_: Exception) {
+        val clientId = resolveDefaultWebClientId(context) ?: run {
             onUnauthenticated()
             return
         }
@@ -104,9 +108,7 @@ object HisabAuthManager {
             onAuthError("Unable to launch Google Sign-In without an Activity context")
             return
         }
-        val clientId = try {
-            context.getString(R.string.default_web_client_id)
-        } catch (_: Exception) {
+        val clientId = resolveDefaultWebClientId(context) ?: run {
             onAuthError("Google Sign-In configuration missing: default_web_client_id not found")
             return
         }
@@ -149,7 +151,7 @@ object HisabAuthManager {
             } catch (e: Exception) {
                 Log.w("Auth", "Failed to clear credential state: ${e.message}")
             } finally {
-                Firebase.auth.signOut()
+                runCatching { Firebase.auth.signOut() }
             }
         }
     }

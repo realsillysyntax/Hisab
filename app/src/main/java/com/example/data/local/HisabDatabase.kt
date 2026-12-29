@@ -30,12 +30,18 @@ import com.example.i18n.HisabStrings
         SharedGroupAdjustmentEntity::class,
         NotificationItemEntity::class,
         FriendMuteEntity::class,
+        AiProviderConfigEntity::class,
+        AiAgentSettingsEntity::class,
+        AiChatThreadEntity::class,
+        AiChatMessageEntity::class,
+        AiToolAuditLogEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 abstract class HisabDatabase : RoomDatabase() {
     abstract fun hisabDao(): HisabDao
+    abstract fun aiAgentDao(): AiAgentDao
 
     companion object {
         @Volatile
@@ -228,6 +234,100 @@ abstract class HisabDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Upgrades schema v5 to v6 non-destructively:
+         * adds local-only encrypted AI Vault & Agentic Chat tables
+         * (ai_provider_configs, ai_agent_settings, ai_chat_threads, ai_chat_messages, ai_tool_audit_logs).
+         */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS ai_provider_configs (
+                        providerId TEXT NOT NULL PRIMARY KEY,
+                        encryptedApiKey TEXT NOT NULL,
+                        keyPreview TEXT NOT NULL,
+                        chatModel TEXT NOT NULL,
+                        realtimeModel TEXT NOT NULL,
+                        voiceName TEXT NOT NULL,
+                        baseUrlOverride TEXT NOT NULL,
+                        isActive INTEGER NOT NULL,
+                        updatedAtMillis INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS ai_agent_settings (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        safetyPolicy TEXT NOT NULL,
+                        voiceAutoSpeak INTEGER NOT NULL,
+                        updatedAtMillis INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS ai_chat_threads (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        title TEXT NOT NULL,
+                        providerId TEXT NOT NULL,
+                        modelName TEXT NOT NULL,
+                        mode TEXT NOT NULL,
+                        createdAtMillis INTEGER NOT NULL,
+                        updatedAtMillis INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_ai_chat_threads_updatedAtMillis ON ai_chat_threads(updatedAtMillis)")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS ai_chat_messages (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        threadId TEXT NOT NULL,
+                        role TEXT NOT NULL,
+                        encryptedContent TEXT NOT NULL,
+                        modality TEXT NOT NULL,
+                        encryptedToolBadgesJson TEXT NOT NULL,
+                        toolCallId TEXT NOT NULL,
+                        toolName TEXT NOT NULL,
+                        providerId TEXT NOT NULL,
+                        modelName TEXT NOT NULL,
+                        createdAtMillis INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_ai_chat_messages_threadId ON ai_chat_messages(threadId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_ai_chat_messages_createdAtMillis ON ai_chat_messages(createdAtMillis)")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS ai_tool_audit_logs (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        threadId TEXT NOT NULL,
+                        providerId TEXT NOT NULL,
+                        toolName TEXT NOT NULL,
+                        permissionTier TEXT NOT NULL,
+                        encryptedArgsJson TEXT NOT NULL,
+                        encryptedResultJson TEXT NOT NULL,
+                        status TEXT NOT NULL,
+                        encryptedUndoPayloadJson TEXT NOT NULL,
+                        createdAtMillis INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_ai_tool_audit_logs_threadId ON ai_tool_audit_logs(threadId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_ai_tool_audit_logs_createdAtMillis ON ai_tool_audit_logs(createdAtMillis)")
+            }
+        }
+
+        val ALL_MIGRATIONS = arrayOf(
+            MIGRATION_1_2,
+            MIGRATION_2_3,
+            MIGRATION_3_4,
+            MIGRATION_4_5,
+            MIGRATION_5_6,
+        )
+
         fun getInstance(context: Context): HisabDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -235,7 +335,7 @@ abstract class HisabDatabase : RoomDatabase() {
                     HisabDatabase::class.java,
                     "hisab_offline_ledger.db",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(*ALL_MIGRATIONS)
                     .build()
                     .also { INSTANCE = it }
             }

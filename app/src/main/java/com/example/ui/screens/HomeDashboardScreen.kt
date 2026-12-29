@@ -130,7 +130,9 @@ import com.example.ui.theme.LocalHisabExtraColors
 import com.example.ui.theme.LocalHisabModeDesignSystem
 import com.example.ui.theme.LocalReducedMotion
 import com.example.core.ExperienceProfile
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Tune
+import com.example.i18n.aiAgentStringsFor
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
@@ -181,6 +183,7 @@ fun HomeDashboardScreen(
     onRetrySync: () -> Unit = onOpenSettings,
     onEditTransaction: (TransactionEntity) -> Unit,
     onOpenNotificationCenter: (() -> Unit)? = null,
+    onOpenAiAgent: () -> Unit = {},
     onToggleProWidget: (String) -> Unit = {},
     onResetProWidgets: () -> Unit = {},
 ) {
@@ -406,6 +409,37 @@ fun HomeDashboardScreen(
                         )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        val aiStrings = remember(state.prefs.language) { aiAgentStringsFor(state.prefs.language) }
+                        Surface(
+                            onClick = onOpenAiAgent,
+                            shape = RoundedCornerShape(99.dp),
+                            color = extra.primarySoft,
+                            border = BorderStroke(1.dp, extra.primary.copy(alpha = 0.40f)),
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 40.dp)
+                                .padding(end = 4.dp)
+                                .testTag("home_ai_agent_btn"),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.AutoAwesome,
+                                    contentDescription = aiStrings.screenTitle,
+                                    tint = extra.primary,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                HisabText(
+                                    text = aiStrings.homeAiPillLabel,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = extra.primary,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
                         if (state.isSyncing || state.syncError != null) {
                             HisabSyncStatusChip(
                                 isSignedIn = state.currentUser != null,

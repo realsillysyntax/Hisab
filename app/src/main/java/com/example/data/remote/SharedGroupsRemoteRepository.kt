@@ -14,14 +14,16 @@ import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
 
-class SharedGroupsRemoteRepository(private val db: FirebaseFirestore) {
-    constructor(context: Context) : this(
+class SharedGroupsRemoteRepository private constructor(private val dbProvider: () -> FirebaseFirestore) {
+    private val db: FirebaseFirestore by lazy { dbProvider() }
+    constructor(db: FirebaseFirestore) : this({ db })
+    constructor(context: Context) : this({
         FirebaseFirestore.getInstance(
             context.applicationContext.getString(R.string.firestore_database_id)
         )
-    )
+    })
 
-    private fun currentUid(): String? = Firebase.auth.currentUser?.uid
+    private fun currentUid(): String? = runCatching { Firebase.auth.currentUser?.uid }.getOrNull()
 
     suspend fun pushGroup(group: SharedGroupEntity, memberUids: List<String>): Result<Unit> {
         val uid = currentUid() ?: return Result.success(Unit)

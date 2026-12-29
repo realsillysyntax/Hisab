@@ -26,6 +26,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.AutoAwesome
+import com.example.i18n.aiAgentStringsFor
 import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Fingerprint
@@ -158,6 +161,7 @@ fun SettingsScreen(
     onRequestNotificationPermission: () -> Unit = {},
     onSendTestNotification: () -> Unit = {},
     onOpenNotificationCenter: () -> Unit = {},
+    onOpenAiAgent: () -> Unit = {},
 ) {
     BackHandler(onBack = onBack)
 
@@ -269,6 +273,35 @@ fun SettingsScreen(
                     onOpenSharedView = onOpenSharedView,
                     onCloseSharedView = onCloseSharedView,
                 )
+            }
+        }
+
+        // 2b. AI Agent & Encrypted Local SQLite Key Vault
+        item {
+            val aiStrings = remember(state.prefs.language) { aiAgentStringsFor(state.prefs.language) }
+            HisabStaggeredReveal(index = 2) {
+                HisabCard(
+                    onClick = onOpenAiAgent,
+                    elevated = true,
+                    contentPadding = 16.dp,
+                    modifier = Modifier.testTag("settings_ai_agent_card"),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Outlined.AutoAwesome, null, tint = extra.primary, modifier = Modifier.size(22.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                HisabText(aiStrings.settingsCardTitle, style = MaterialTheme.typography.titleMedium, color = extra.textPrimary)
+                                HisabText(aiStrings.settingsCardSubtitle, style = MaterialTheme.typography.bodySmall, color = extra.textSecondary)
+                            }
+                        }
+                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = extra.textSecondary)
+                    }
+                }
             }
         }
 

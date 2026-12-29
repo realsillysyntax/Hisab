@@ -148,6 +148,10 @@ import com.example.ui.components.HisabIconPack
 import com.example.ui.theme.LocalHisabExtraColors
 import com.example.ui.theme.LocalReducedMotion
 import com.example.ui.components.SeamlessExperienceTransitionOverlay
+import com.example.ai.AgentNavDestination
+import com.example.ai.AiAgentUiState
+import com.example.i18n.aiAgentStringsFor
+import com.example.ui.screens.AiAgentScreen
 import com.example.ui.screens.FriendsScreen
 import com.example.i18n.friendsAndTransitionStringsFor
 import com.example.ui.theme.ThemeMode
@@ -183,6 +187,7 @@ private enum class MoreSubRoute {
     SETTINGS,
     NOTIFICATIONS,
     FRIENDS,
+    AI_AGENT,
 }
 
 private enum class RootStage {
@@ -242,6 +247,8 @@ private fun HisabRoot(
     onThemeEdgeToEdge: (Boolean) -> Unit = {},
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
+    val fallbackAiFlow = remember { MutableStateFlow(AiAgentUiState()) }
+    val aiAgentState by (vm.aiAgent?.uiState ?: fallbackAiFlow).collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember { CredentialManager.create(context) }
@@ -330,6 +337,29 @@ private fun HisabRoot(
         deepLinkIntentFlow?.value = null
     }
 
+    LaunchedEffect(aiAgentState.pendingNavigation) {
+        val dest = aiAgentState.pendingNavigation ?: return@LaunchedEffect
+        when (dest) {
+            AgentNavDestination.HOME -> { currentTab = HisabTab.HOME; moreSubRoute = MoreSubRoute.NONE }
+            AgentNavDestination.LEDGER -> { currentTab = HisabTab.LEDGER; moreSubRoute = MoreSubRoute.NONE }
+            AgentNavDestination.INSIGHTS -> { currentTab = HisabTab.INSIGHTS; moreSubRoute = MoreSubRoute.NONE }
+            AgentNavDestination.MORE -> { currentTab = HisabTab.MORE; moreSubRoute = MoreSubRoute.NONE }
+            AgentNavDestination.PLAN_BUDGETS -> { planInitialTab = 0; currentTab = HisabTab.MORE; moreSubRoute = MoreSubRoute.PLAN }
+            AgentNavDestination.PLAN_BILLS -> { planInitialTab = 1; currentTab = HisabTab.MORE; moreSubRoute = MoreSubRoute.PLAN }
+            AgentNavDestination.PLAN_DEBTS -> { planInitialTab = 2; currentTab = HisabTab.MORE; moreSubRoute = MoreSubRoute.PLAN }
+            AgentNavDestination.PLAN_GOALS -> { planInitialTab = 3; currentTab = HisabTab.MORE; moreSubRoute = MoreSubRoute.PLAN }
+            AgentNavDestination.ACCOUNTS -> { currentTab = HisabTab.MORE; moreSubRoute = MoreSubRoute.ACCOUNTS }
+            AgentNavDestination.JOURNAL -> { currentTab = HisabTab.MORE; moreSubRoute = MoreSubRoute.JOURNAL }
+            AgentNavDestination.SPLITTER -> { currentTab = HisabTab.MORE; moreSubRoute = MoreSubRoute.SPLITTER }
+            AgentNavDestination.FRIENDS -> { currentTab = HisabTab.MORE; moreSubRoute = MoreSubRoute.FRIENDS; vm.refreshSocialState() }
+            AgentNavDestination.THEMES -> { currentTab = HisabTab.MORE; moreSubRoute = MoreSubRoute.THEMES }
+            AgentNavDestination.REWARDS -> { currentTab = HisabTab.MORE; moreSubRoute = MoreSubRoute.REWARDS }
+            AgentNavDestination.SETTINGS -> { currentTab = HisabTab.MORE; moreSubRoute = MoreSubRoute.SETTINGS }
+            AgentNavDestination.NOTIFICATIONS -> { currentTab = HisabTab.MORE; moreSubRoute = MoreSubRoute.NOTIFICATIONS }
+        }
+        vm.aiAgent?.consumePendingNavigation()
+    }
+
     val snackbarHostState = remember { SnackbarHostState() }
 
     val sysDark = isSystemInDarkTheme()
@@ -380,8 +410,9 @@ private fun HisabRoot(
         val listener = FirebaseAuth.AuthStateListener { auth ->
             vm.onAuthStateChanged(auth.currentUser)
         }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
+        val authInstance = runCatching { Firebase.auth }.getOrNull()
+        runCatching { authInstance?.addAuthStateListener(listener) }
+        onDispose { runCatching { authInstance?.removeAuthStateListener(listener) } }
     }
 
     LaunchedEffect(Unit) {
@@ -680,7 +711,48 @@ private fun HisabRoot(
                                             onRequestNotificationPermission = requestNotificationPermissionWithRationale,
                                             onSendTestNotification = vm::sendTestNotification,
                                             onOpenNotificationCenter = { moreSubRoute = MoreSubRoute.NOTIFICATIONS },
+                                            onOpenAiAgent = { moreSubRoute = MoreSubRoute.AI_AGENT },
                                         )
+                                        MoreSubRoute.AI_AGENT -> {
+                                            val aiStrings = aiAgentStringsFor(state.prefs.language)
+                                            AiAgentScreen(
+                                                language = state.prefs.language,
+                                                aiState = aiAgentState,
+                                                onBack = { moreSubRoute = MoreSubRoute.NONE },
+                                                onSetMode = { vm.aiAgent?.setMode(it) },
+                                                onSendMessage = { vm.aiAgent?.sendTextMessage(it) },
+                                                onStopGeneration = { vm.aiAgent?.stopGeneration() },
+                                                onToggleVoiceChat = { vm.aiAgent?.toggleVoiceChatListening() },
+                                                onStopSpeaking = { vm.aiAgent?.stopSpeaking() },
+                                                onSetAutoSpeak = { vm.aiAgent?.setVoiceAutoSpeak(it) },
+                                                onStartRealtimeCall = { vm.aiAgent?.startRealtimeCall() },
+                                                onStopRealtimeCall = { vm.aiAgent?.stopRealtimeCall() },
+                                                onToggleRealtimeMute = { vm.aiAgent?.toggleRealtimeMute() },
+                                                onSendRealtimeText = { vm.aiAgent?.sendRealtimeText(it) },
+                                                onResolveApproval = { vm.aiAgent?.resolveToolApproval(it) },
+                                                onUndoTool = { vm.aiAgent?.undoToolAction(it) },
+                                                onNewThread = { vm.aiAgent?.startNewThread() },
+                                                onSelectThread = { vm.aiAgent?.selectThread(it) },
+                                                onDeleteThread = { vm.aiAgent?.deleteThread(it) },
+                                                onSaveProvider = { prov, key, chatM, rtM, voice, url, active ->
+                                                    vm.aiAgent?.saveProviderConfig(
+                                                        provider = prov,
+                                                        rawApiKey = key,
+                                                        chatModel = chatM,
+                                                        realtimeModel = rtM,
+                                                        voiceName = voice,
+                                                        baseUrlOverride = url,
+                                                        makeActive = active,
+                                                        successMessage = aiStrings.keySavedBanner,
+                                                    )
+                                                },
+                                                onSetActiveProvider = { vm.aiAgent?.setActiveProvider(it) },
+                                                onRemoveKey = { vm.aiAgent?.removeProviderKey(it, aiStrings.keyRemovedBanner) },
+                                                onSafetyPolicyChange = { vm.aiAgent?.setSafetyPolicy(it) },
+                                                onClearChatsAndLogs = { vm.aiAgent?.clearChatsAndAuditLogs(aiStrings.aiDataClearedBanner) },
+                                                onClearError = { vm.aiAgent?.clearError() },
+                                            )
+                                        }
                                         MoreSubRoute.NOTIFICATIONS -> NotificationCenterScreen(
                                             state = state,
                                             hasOsPermission = hasOsNotifPermission,
@@ -877,6 +949,10 @@ private fun HisabRoot(
                                                 currentTab = HisabTab.MORE
                                                 moreSubRoute = MoreSubRoute.NOTIFICATIONS
                                             },
+                                            onOpenAiAgent = {
+                                                currentTab = HisabTab.MORE
+                                                moreSubRoute = MoreSubRoute.AI_AGENT
+                                            },
                                         )
                                         HisabTab.LEDGER -> LedgerScreen(
                                             state = state,
@@ -931,6 +1007,7 @@ private fun HisabRoot(
                                                 moreSubRoute = MoreSubRoute.FRIENDS
                                                 vm.refreshSocialState()
                                             },
+                                            onOpenAiAgent = { moreSubRoute = MoreSubRoute.AI_AGENT },
                                         )
                                     }
                                 }

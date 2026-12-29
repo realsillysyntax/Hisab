@@ -366,6 +366,7 @@ class HisabSmartFinanceUpgradeTest {
                 HisabDatabase.MIGRATION_2_3,
                 HisabDatabase.MIGRATION_3_4,
                 HisabDatabase.MIGRATION_4_5,
+                HisabDatabase.MIGRATION_5_6,
             )
             .allowMainThreadQueries()
             .build()
