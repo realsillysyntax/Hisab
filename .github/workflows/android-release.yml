@@ -241,8 +241,8 @@ jobs:
           ACTUAL_VER_CODE="$(printf '%s' "$PKG_LINE" | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p")"
           ACTUAL_VER_NAME="$(printf '%s' "$PKG_LINE" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")"
 
-          if [ "$ACTUAL_APP_ID" != "com.edgarworks.hisab" ]; then
-            echo "::error::Unexpected applicationId '$ACTUAL_APP_ID' (expected 'com.edgarworks.hisab')."
+          if [ "$ACTUAL_APP_ID" != "com.zakiahasan.hisab" ]; then
+            echo "::error::Unexpected applicationId '$ACTUAL_APP_ID' (expected 'com.zakiahasan.hisab')."
             exit 1
           fi
           if [ "$ACTUAL_VER_CODE" != "$VERSION_CODE" ]; then
@@ -277,7 +277,7 @@ jobs:
             echo ""
             echo "**Build Type:** Production-Signed Release (R8 + Resource Shrinking enabled)"
             echo ""
-            echo "- **Application ID:** \`com.edgarworks.hisab\`"
+            echo "- **Application ID:** \`com.zakiahasan.hisab\`"
             echo "- **Version:** \`$VERSION_NAME\` (\`versionCode=$VERSION_CODE\`)"
             echo "- **Commit:** \`${GITHUB_SHA}\`"
             echo "- **Signer SHA-256:** \`${CERT_SHA256:-verified}\`"

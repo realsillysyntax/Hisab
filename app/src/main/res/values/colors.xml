@@ -2,6 +2,8 @@
 <resources>
     <color name="hisab_navy_bg">#FF0B1020</color>
     <color name="hisab_navy_surface">#FF141C30</color>
+    <color name="hisab_mint_bg">#FFF4F6F1</color>
+    <color name="hisab_charcoal_bg">#FF0C120F</color>
     <color name="hisab_light_bg">#FFF5F6FA</color>
     <color name="hisab_electric_blue">#FF465CFF</color>
     <color name="hisab_income">#FF16A77A</color>

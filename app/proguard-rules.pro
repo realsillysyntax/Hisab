@@ -1,4 +1,4 @@
-# ProGuard / R8 optimization rules for Hisab (com.edgarworks.hisab)
+# ProGuard / R8 optimization rules for Hisab (com.zakiahasan.hisab)
 
 # Keep line numbers & source file hints cleanly for production crash diagnostics
 -keepattributes SourceFile,LineNumberTable,*Annotation*,Signature,InnerClasses,EnclosingMethod
@@ -12,7 +12,7 @@
 }
 
 # Preserve Firestore POJO fields & no-arg constructors for toObject()/toObjects()
--keepclassmembers class com.example.data.remote.** {
+-keepclassmembers class com.zakiahasan.hisab.data.remote.** {
     <fields>;
     <init>(...);
 }

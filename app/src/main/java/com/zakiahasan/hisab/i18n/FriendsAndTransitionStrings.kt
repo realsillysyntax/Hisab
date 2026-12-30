@@ -1,0 +1,296 @@
+package com.zakiahasan.hisab.i18n
+
+import androidx.compose.runtime.Immutable
+import com.zakiahasan.hisab.core.ExperienceProfile
+
+/**
+ * Localized strings for the redesigned Seamless Experience Transition and the
+ * complete Hisab Friend System (Unique ID, Add Friend, Requests, Friends list,
+ * Blocks, Privacy notice, and Friend Notifications).
+ */
+@Immutable
+data class FriendsAndTransitionStrings(
+    val language: AppLanguage,
+    // Seamless Experience Transition (micro-copy, never giant "SWITCHING" letters)
+    val transitionStudentToPersonalTitle: String,
+    val transitionStudentToPersonalSubtitle: String,
+    val transitionPersonalToProTitle: String,
+    val transitionPersonalToProSubtitle: String,
+    val transitionProToStudentTitle: String,
+    val transitionProToStudentSubtitle: String,
+    val transitionStudentToProTitle: String,
+    val transitionStudentToProSubtitle: String,
+    val transitionProToPersonalTitle: String,
+    val transitionProToPersonalSubtitle: String,
+    val transitionPersonalToStudentTitle: String,
+    val transitionPersonalToStudentSubtitle: String,
+    // Friends Screen & Navigation
+    val friendsScreenTitle: String,
+    val friendsScreenSubtitle: String,
+    val friendsTabList: String,
+    val friendsTabAdd: String,
+    val friendsTabRequests: String,
+    // My Hisab ID Card
+    val myHisabIdTitle: String,
+    val myHisabIdSubtitle: String,
+    val copyIdAction: String,
+    val shareIdAction: String,
+    val shareIdChooserTitle: String,
+    val shareIdMessageTemplate: String, // %s -> ID
+    val idCopiedMessage: String,
+    val generateIdAction: String,
+    val signInForFriendsTitle: String,
+    val signInForFriendsBody: String,
+    val signInWithGoogleCta: String,
+    // Add Friend & Lookup
+    val addFriendTitle: String,
+    val searchByHisabIdHint: String,
+    val searchAction: String,
+    val invalidHisabIdHint: String,
+    val selfLookupError: String,
+    val userNotFoundOrBlocked: String,
+    val addFriendAction: String,
+    val pendingStatusLabel: String,
+    val incomingRequestHint: String,
+    val alreadyFriendsLabel: String,
+    val friendRequestSentMsg: String,
+    val friendRequestDuplicateMsg: String,
+    val friendRequestRateLimitMsg: String,
+    val friendRequestBlockedMsg: String,
+    val friendRequestAcceptedMsg: String,
+    val friendRequestRejectedMsg: String,
+    val friendRequestCancelledMsg: String,
+    val friendRemovedMsg: String,
+    val userBlockedMsg: String,
+    val userUnblockedMsg: String,
+    // Lists, Requests & Blocks
+    val searchFriendsHint: String,
+    val friendsEmptyTitle: String,
+    val friendsEmptyBody: String,
+    val incomingRequestsTitle: String,
+    val sentRequestsTitle: String,
+    val blockedUsersTitle: String,
+    val requestsEmptyTitle: String,
+    val requestsEmptyBody: String,
+    val acceptAction: String,
+    val rejectAction: String,
+    val cancelRequestAction: String,
+    val removeFriendAction: String,
+    val blockUserAction: String,
+    val unblockUserAction: String,
+    val confirmRemoveFriendTitle: String,
+    val confirmRemoveFriendBody: String,
+    val confirmBlockUserTitle: String,
+    val confirmBlockUserBody: String,
+    val blockedUserLabel: String,
+    val cancelLabel: String,
+    // Privacy notice
+    val privacyNoticeTitle: String,
+    val privacyNoticeBody: String,
+    val privateFinancesBadge: String,
+    // Friend Notifications
+    val notifNewFriendRequestTitle: String,
+    val notifNewFriendRequestBodyTemplate: String, // %s -> sender name
+    val notifFriendAcceptedTitle: String,
+    val notifFriendAcceptedBodyTemplate: String, // %s -> friend name
+    // Offline / retry / error
+    val networkRetryHint: String,
+    val retryAction: String,
+    val loadingLabel: String,
+    val moreFriendsEntryDesc: String,
+) {
+    fun transitionHeadline(from: ExperienceProfile, to: ExperienceProfile): String = when (from to to) {
+        ExperienceProfile.STUDENT to ExperienceProfile.PERSONAL -> transitionStudentToPersonalTitle
+        ExperienceProfile.PERSONAL to ExperienceProfile.PROFESSIONAL -> transitionPersonalToProTitle
+        ExperienceProfile.PROFESSIONAL to ExperienceProfile.STUDENT -> transitionProToStudentTitle
+        ExperienceProfile.STUDENT to ExperienceProfile.PROFESSIONAL -> transitionStudentToProTitle
+        ExperienceProfile.PROFESSIONAL to ExperienceProfile.PERSONAL -> transitionProToPersonalTitle
+        else -> transitionPersonalToStudentTitle
+    }
+
+    fun transitionSubtitle(from: ExperienceProfile, to: ExperienceProfile): String = when (from to to) {
+        ExperienceProfile.STUDENT to ExperienceProfile.PERSONAL -> transitionStudentToPersonalSubtitle
+        ExperienceProfile.PERSONAL to ExperienceProfile.PROFESSIONAL -> transitionPersonalToProSubtitle
+        ExperienceProfile.PROFESSIONAL to ExperienceProfile.STUDENT -> transitionProToStudentSubtitle
+        ExperienceProfile.STUDENT to ExperienceProfile.PROFESSIONAL -> transitionStudentToProSubtitle
+        ExperienceProfile.PROFESSIONAL to ExperienceProfile.PERSONAL -> transitionProToPersonalSubtitle
+        else -> transitionPersonalToStudentSubtitle
+    }
+
+    fun profileLabel(profile: ExperienceProfile): String = when (profile) {
+        ExperienceProfile.STUDENT -> if (language == AppLanguage.BN) "Student" else "Student"
+        ExperienceProfile.PERSONAL -> if (language == AppLanguage.BN) "Personal" else "Personal"
+        ExperienceProfile.PROFESSIONAL -> if (language == AppLanguage.BN) "Professional" else "Professional"
+    }
+}
+
+val EnglishFriendsAndTransitionStrings = FriendsAndTransitionStrings(
+    language = AppLanguage.EN,
+    transitionStudentToPersonalTitle = "Student to Personal",
+    transitionStudentToPersonalSubtitle = "Balancing everyday spending, bills, and savings.",
+    transitionPersonalToProTitle = "Personal to Professional",
+    transitionPersonalToProSubtitle = "Revealing cash-flow analytics, KPIs, and account controls.",
+    transitionProToStudentTitle = "Professional to Student",
+    transitionProToStudentSubtitle = "Simplifying your workspace for effortless daily tracking.",
+    transitionStudentToProTitle = "Student to Professional",
+    transitionStudentToProSubtitle = "Expanding into full financial analytics and portfolio tools.",
+    transitionProToPersonalTitle = "Professional to Personal",
+    transitionProToPersonalSubtitle = "Easing back into a calm, balanced daily overview.",
+    transitionPersonalToStudentTitle = "Personal to Student",
+    transitionPersonalToStudentSubtitle = "Lightening your dashboard around allowance and goals.",
+    friendsScreenTitle = "Friends",
+    friendsScreenSubtitle = "Connect with exact Hisab ID — your private finances always stay private.",
+    friendsTabList = "Friends",
+    friendsTabAdd = "Add Friend",
+    friendsTabRequests = "Requests",
+    myHisabIdTitle = "Your Hisab ID",
+    myHisabIdSubtitle = "Share this 9-character ID instead of your email or phone number.",
+    copyIdAction = "Copy ID",
+    shareIdAction = "Share ID",
+    shareIdChooserTitle = "Share your Hisab ID",
+    shareIdMessageTemplate = "Connect with me on Hisab using my ID: %s",
+    idCopiedMessage = "Hisab ID copied",
+    generateIdAction = "Generate Hisab ID",
+    signInForFriendsTitle = "Sign in to connect with friends",
+    signInForFriendsBody = "A verified Google account is required so your unique Hisab ID, friend requests, and block controls stay synced securely across devices.",
+    signInWithGoogleCta = "Sign in with Google",
+    addFriendTitle = "Add Friend",
+    searchByHisabIdHint = "Search by exact Hisab ID",
+    searchAction = "Search",
+    invalidHisabIdHint = "Enter a valid 9-character Hisab ID (e.g. K7M9P2X4R).",
+    selfLookupError = "You can't send a friend request to yourself.",
+    userNotFoundOrBlocked = "No user found for that Hisab ID, or access is restricted.",
+    addFriendAction = "Add Friend",
+    pendingStatusLabel = "Pending",
+    incomingRequestHint = "Sent you a request",
+    alreadyFriendsLabel = "Already Friends",
+    friendRequestSentMsg = "Friend request sent",
+    friendRequestDuplicateMsg = "A friend request is already pending between you two.",
+    friendRequestRateLimitMsg = "Please wait a moment before sending more requests.",
+    friendRequestBlockedMsg = "Unable to send request due to block settings.",
+    friendRequestAcceptedMsg = "Friend request accepted",
+    friendRequestRejectedMsg = "Friend request declined",
+    friendRequestCancelledMsg = "Friend request cancelled",
+    friendRemovedMsg = "Friend removed",
+    userBlockedMsg = "User blocked. Past requests and sharing access removed.",
+    userUnblockedMsg = "User unblocked",
+    searchFriendsHint = "Filter friends by name or Hisab ID",
+    friendsEmptyTitle = "No friends connected yet",
+    friendsEmptyBody = "Tap Add Friend and search with an exact Hisab ID to connect securely.",
+    incomingRequestsTitle = "Incoming Requests",
+    sentRequestsTitle = "Sent Requests",
+    blockedUsersTitle = "Blocked Users",
+    requestsEmptyTitle = "All caught up",
+    requestsEmptyBody = "No pending incoming or sent friend requests right now.",
+    acceptAction = "Accept",
+    rejectAction = "Decline",
+    cancelRequestAction = "Cancel",
+    removeFriendAction = "Remove Friend",
+    blockUserAction = "Block",
+    unblockUserAction = "Unblock",
+    confirmRemoveFriendTitle = "Remove friend?",
+    confirmRemoveFriendBody = "They will be removed from your friend list and any read-only sharing grants will be revoked.",
+    confirmBlockUserTitle = "Block this user?",
+    confirmBlockUserBody = "They won't be able to send you friend requests or interact with you. Existing requests and shared access will be removed.",
+    blockedUserLabel = "Blocked user",
+    cancelLabel = "Cancel",
+    privacyNoticeTitle = "Your finances stay private",
+    privacyNoticeBody = "Being friends never shares your balances, accounts, income, expenses, budgets, or savings goals.",
+    privateFinancesBadge = "Private finances protected",
+    notifNewFriendRequestTitle = "New friend request",
+    notifNewFriendRequestBodyTemplate = "%s sent you a friend request on Hisab.",
+    notifFriendAcceptedTitle = "Friend request accepted",
+    notifFriendAcceptedBodyTemplate = "%s accepted your friend request.",
+    networkRetryHint = "Couldn't reach Hisab servers. Check your connection and try again.",
+    retryAction = "Retry",
+    loadingLabel = "Loading…",
+    moreFriendsEntryDesc = "Add friends by Hisab ID & manage requests",
+)
+
+val BanglaFriendsAndTransitionStrings = FriendsAndTransitionStrings(
+    language = AppLanguage.BN,
+    transitionStudentToPersonalTitle = "Student থেকে Personal",
+    transitionStudentToPersonalSubtitle = "প্রতিদিনের খরচ, বিল ও সঞ্চয়ের ভারসাম্য সাজানো হচ্ছে।",
+    transitionPersonalToProTitle = "Personal থেকে Professional",
+    transitionPersonalToProSubtitle = "ক্যাশ ফ্লো অ্যানালিটিক্স, KPI ও বিস্তারিত নিয়ন্ত্রণ চালু হচ্ছে।",
+    transitionProToStudentTitle = "Professional থেকে Student",
+    transitionProToStudentSubtitle = "সহজ ও হালকা দৈনন্দিন হিসাবের ইন্টারফেস সাজানো হচ্ছে।",
+    transitionStudentToProTitle = "Student থেকে Professional",
+    transitionStudentToProSubtitle = "পূর্ণাঙ্গ আর্থিক অ্যানালিটিক্স ও পোর্টফোলিও টুল প্রস্তুত হচ্ছে।",
+    transitionProToPersonalTitle = "Professional থেকে Personal",
+    transitionProToPersonalSubtitle = "শান্ত ও গোছানো দৈনন্দিন ড্যাশবোর্ডে ফেরা হচ্ছে।",
+    transitionPersonalToStudentTitle = "Personal থেকে Student",
+    transitionPersonalToStudentSubtitle = "হাতখরচ ও সঞ্চয়ের লক্ষ্যকে সামনে রেখে সহজ করা হচ্ছে।",
+    friendsScreenTitle = "বন্ধু তালিকা",
+    friendsScreenSubtitle = "সঠিক Hisab ID দিয়ে যুক্ত হও — তোমার আর্থিক তথ্য সবসময় গোপন থাকে।",
+    friendsTabList = "বন্ধু তালিকা",
+    friendsTabAdd = "বন্ধু যোগ করো",
+    friendsTabRequests = "অনুরোধ",
+    myHisabIdTitle = "তোমার Hisab ID",
+    myHisabIdSubtitle = "ইমেইল বা ফোন নম্বরের বদলে এই ৯-অক্ষরের ID শেয়ার করো।",
+    copyIdAction = "আইডি কপি",
+    shareIdAction = "শেয়ার করুন",
+    shareIdChooserTitle = "তোমার Hisab ID শেয়ার করো",
+    shareIdMessageTemplate = "Hisab-এ আমার সাথে যুক্ত হও, আমার ID: %s",
+    idCopiedMessage = "Hisab ID কপি হয়েছে",
+    generateIdAction = "Hisab ID তৈরি করো",
+    signInForFriendsTitle = "বন্ধু যুক্ত করতে সাইন ইন করো",
+    signInForFriendsBody = "তোমার স্বতন্ত্র Hisab ID, Friend Request ও Block সেটিংস নিরাপদে সিঙ্ক রাখতে Google অ্যাকাউন্ট দিয়ে সাইন ইন করা প্রয়োজন।",
+    signInWithGoogleCta = "Google দিয়ে সাইন ইন",
+    addFriendTitle = "বন্ধু যোগ করো",
+    searchByHisabIdHint = "Hisab ID দিয়ে খুঁজুন",
+    searchAction = "খুঁজুন",
+    invalidHisabIdHint = "সঠিক ৯-অক্ষরের Hisab ID লিখো (যেমন: K7M9P2X4R)।",
+    selfLookupError = "নিজেকে Friend Request পাঠানো যায় না।",
+    userNotFoundOrBlocked = "এই Hisab ID দিয়ে কাউকে পাওয়া যায়নি বা অ্যাক্সেস সীমিত।",
+    addFriendAction = "বন্ধু যোগ করো",
+    pendingStatusLabel = "অপেক্ষমাণ",
+    incomingRequestHint = "তোমাকে অনুরোধ পাঠিয়েছে",
+    alreadyFriendsLabel = "ইতোমধ্যেই বন্ধু",
+    friendRequestSentMsg = "Friend Request পাঠানো হয়েছে",
+    friendRequestDuplicateMsg = "তোমাদের মধ্যে আগে থেকেই একটি Friend Request অপেক্ষমাণ রয়েছে।",
+    friendRequestRateLimitMsg = "নতুন অনুরোধ পাঠানোর আগে একটু অপেক্ষা করো।",
+    friendRequestBlockedMsg = "Block সেটিংসের কারণে অনুরোধ পাঠানো সম্ভব নয়।",
+    friendRequestAcceptedMsg = "Friend Request গ্রহণ করা হয়েছে",
+    friendRequestRejectedMsg = "Friend Request প্রত্যাখ্যান করা হয়েছে",
+    friendRequestCancelledMsg = "Friend Request বাতিল করা হয়েছে",
+    friendRemovedMsg = "বন্ধুকে তালিকা থেকে সরানো হয়েছে",
+    userBlockedMsg = "Block করা হয়েছে। আগের অনুরোধ ও শেয়ার করা অ্যাক্সেস বাতিল হয়েছে।",
+    userUnblockedMsg = "Unblock করা হয়েছে",
+    searchFriendsHint = "নাম বা Hisab ID দিয়ে বন্ধু খুঁজুন",
+    friendsEmptyTitle = "এখনো কোনো বন্ধু নেই",
+    friendsEmptyBody = "বন্ধু যোগ করো ট্যাবে গিয়ে সঠিক Hisab ID দিয়ে সহজে যুক্ত হও।",
+    incomingRequestsTitle = "নতুন Friend Request",
+    sentRequestsTitle = "পাঠানো অনুরোধ",
+    blockedUsersTitle = "Block করা তালিকা",
+    requestsEmptyTitle = "কোনো অপেক্ষমাণ অনুরোধ নেই",
+    requestsEmptyBody = "এই মুহূর্তে নতুন বা পাঠানো কোনো Friend Request নেই।",
+    acceptAction = "গ্রহণ করুন",
+    rejectAction = "প্রত্যাখ্যান করুন",
+    cancelRequestAction = "বাতিল করুন",
+    removeFriendAction = "বন্ধু সরিয়ে দিন",
+    blockUserAction = "Block করুন",
+    unblockUserAction = "Unblock করুন",
+    confirmRemoveFriendTitle = "বন্ধু সরিয়ে দেবে?",
+    confirmRemoveFriendBody = "তালিকা থেকে সরিয়ে দিলে যেকোনো শেয়ার করা রিড-অনলি অ্যাক্সেসও বন্ধ হয়ে যাবে।",
+    confirmBlockUserTitle = "এই ব্যবহারকারীকে Block করবে?",
+    confirmBlockUserBody = "Block করলে সে আর তোমাকে Friend Request পাঠাতে বা যোগাযোগ করতে পারবে না। আগের অনুরোধও মুছে যাবে।",
+    blockedUserLabel = "Block করা ব্যবহারকারী",
+    cancelLabel = "বাতিল",
+    privacyNoticeTitle = "তোমার আর্থিক তথ্য সম্পূর্ণ গোপন",
+    privacyNoticeBody = "বন্ধু হলেই কখনো তোমার ব্যালেন্স, অ্যাকাউন্ট, আয়, খরচ, বাজেট বা সঞ্চয়ের লক্ষ্য দেখা যায় না।",
+    privateFinancesBadge = "ব্যক্তিগত হিসাব সুরক্ষিত",
+    notifNewFriendRequestTitle = "নতুন Friend Request",
+    notifNewFriendRequestBodyTemplate = "%s তোমাকে Hisab-এ Friend Request পাঠিয়েছে।",
+    notifFriendAcceptedTitle = "Friend Request গ্রহণ হয়েছে",
+    notifFriendAcceptedBodyTemplate = "%s তোমার Friend Request গ্রহণ করেছে।",
+    networkRetryHint = "সার্ভারের সাথে সংযোগ হয়নি। ইন্টারনেট যাচাই করে আবার চেষ্টা করো।",
+    retryAction = "আবার চেষ্টা করো",
+    loadingLabel = "লোড হচ্ছে…",
+    moreFriendsEntryDesc = "Hisab ID দিয়ে বন্ধু যোগ ও অনুরোধ পরিচালনা",
+)
+
+fun friendsAndTransitionStringsFor(language: AppLanguage): FriendsAndTransitionStrings = when (language) {
+    AppLanguage.EN -> EnglishFriendsAndTransitionStrings
+    AppLanguage.BN -> BanglaFriendsAndTransitionStrings
+}

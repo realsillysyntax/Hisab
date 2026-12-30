@@ -9,7 +9,7 @@ plugins {
 }
 
 android {
-  namespace = "com.example"
+  namespace = "com.zakiahasan.hisab"
   compileSdk { version = release(37) { minorApiLevel = 0 } }
 
   defaultConfig {
