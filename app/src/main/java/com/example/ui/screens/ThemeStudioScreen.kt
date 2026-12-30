@@ -1,4 +1,5 @@
-package com.example.ui.screens
+﻿package com.example.ui.screens
+import com.zakiahasan.hisab.R
 
 import android.app.Activity
 import android.content.Context
@@ -54,7 +55,6 @@ import androidx.compose.ui.unit.dp
 import com.example.i18n.AppLanguage
 import com.example.monetization.RewardItemType
 import androidx.compose.ui.res.painterResource
-import com.example.R
 import com.example.ui.HisabUiState
 import com.example.ui.components.HisabCard
 import com.example.ui.components.HisabPillGlideGroup
@@ -442,7 +442,7 @@ private fun ThemeCatalogCard(
                 modifier = Modifier.size(16.dp),
             )
             HisabText(
-                text = if (isBn) "${spec.specialtyBn} · ${spec.transitionLabelBn}" else "${spec.specialtyEn} · ${spec.transitionLabelEn}",
+                text = if (isBn) "${spec.specialtyBn} Â· ${spec.transitionLabelBn}" else "${spec.specialtyEn} Â· ${spec.transitionLabelEn}",
                 style = MaterialTheme.typography.labelSmall,
                 color = extra.textSecondary,
             )

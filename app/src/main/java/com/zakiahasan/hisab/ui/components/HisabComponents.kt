@@ -1,4 +1,5 @@
-package com.zakiahasan.hisab.ui.components
+﻿package com.zakiahasan.hisab.ui.components
+import com.zakiahasan.hisab.R
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -211,7 +212,7 @@ fun HisabStaggeredReveal(
 }
 
 /**
- * Selective Glassmorphic Hero Panel — reserved exclusively for primary balance & signature headers.
+ * Selective Glassmorphic Hero Panel â€” reserved exclusively for primary balance & signature headers.
  * Renders a layered cobalt-to-OLED-navy surface with softly drifting radial sheen and 1dp luminous border.
  */
 @Composable

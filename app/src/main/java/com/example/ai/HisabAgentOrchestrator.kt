@@ -390,26 +390,50 @@ class HisabAgentOrchestrator(
  * Helper holding a single pending confirmation request that can be resolved from UI or voice.
  */
 class ApprovalCoordinator {
-    private var currentDeferred: CompletableDeferred<Boolean>? = null
+    private val lock = Any()
+    private var currentRequest: Pair<String, CompletableDeferred<Boolean>>? = null
 
-    suspend fun awaitDecision(onStart: () -> Unit): Boolean {
+    suspend fun awaitDecision(
+        approvalId: String,
+        onStart: () -> Unit
+    ): Boolean {
+        require(approvalId.isNotBlank()) { "Approval ID must not be blank" }
+
         val deferred = CompletableDeferred<Boolean>()
-        currentDeferred?.cancel()
-        currentDeferred = deferred
-        onStart()
-        return try {
-            deferred.await()
+        synchronized(lock) {
+            currentRequest?.second?.cancel()
+            currentRequest = approvalId to deferred
+        }
+
+        try {
+            onStart()
+            return deferred.await()
         } finally {
-            if (currentDeferred === deferred) currentDeferred = null
+            synchronized(lock) {
+                if (currentRequest?.second === deferred) {
+                    currentRequest = null
+                }
+            }
         }
     }
 
-    fun resolve(approved: Boolean) {
-        currentDeferred?.complete(approved)
+    fun resolve(approvalId: String, approved: Boolean): Boolean {
+        if (approvalId.isBlank()) return false
+
+        return synchronized(lock) {
+            val request = currentRequest
+            if (request == null || request.first != approvalId) {
+                false
+            } else {
+                request.second.complete(approved)
+            }
+        }
     }
 
     fun cancelAll() {
-        currentDeferred?.cancel()
-        currentDeferred = null
+        synchronized(lock) {
+            currentRequest?.second?.cancel()
+            currentRequest = null
+        }
     }
 }

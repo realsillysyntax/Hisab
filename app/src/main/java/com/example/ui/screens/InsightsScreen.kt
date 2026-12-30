@@ -1,4 +1,5 @@
-package com.example.ui.screens
+﻿package com.example.ui.screens
+import com.zakiahasan.hisab.R
 
 import android.content.Intent
 import androidx.compose.animation.AnimatedContent
@@ -82,7 +83,6 @@ import com.example.ui.components.HisabCard
 import com.example.ui.components.HisabChartContainer
 import com.example.ui.components.HisabChartTableRow
 import com.example.ui.components.HisabInsightsSkeleton
-import com.example.R
 import com.example.ui.components.HisabToolBadge
 import com.example.ui.components.HisabMetricBadge
 import com.example.ui.components.HisabPillGlideGroup
@@ -988,7 +988,7 @@ fun InsightsScreen(
                 }
             }
 
-            // 6. Cash-Flow Forecast (30d) — only when real data exists
+            // 6. Cash-Flow Forecast (30d) â€” only when real data exists
             item {
                 val estBills = state.annualRecurringMinor / 12L
                 val estEndBalance = state.liquidBalanceMinor + state.monthIncomeMinor - estBills - state.monthExpenseMinor

@@ -1,4 +1,5 @@
-package com.example.ui.components
+﻿package com.example.ui.components
+import com.zakiahasan.hisab.R
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -211,7 +212,7 @@ fun HisabStaggeredReveal(
 }
 
 /**
- * Selective Glassmorphic Hero Panel — reserved exclusively for primary balance & signature headers.
+ * Selective Glassmorphic Hero Panel â€” reserved exclusively for primary balance & signature headers.
  * Renders a layered cobalt-to-OLED-navy surface with softly drifting radial sheen and 1dp luminous border.
  */
 @Composable
@@ -1210,7 +1211,7 @@ fun HisabSyncStatusChip(
                         )
                     } else {
                         Icon(
-                            painter = painterResource(if (mode == "synced") com.example.R.drawable.ic_status_synced else com.example.R.drawable.ic_status_offline),
+                            painter = painterResource(if (mode == "synced") com.zakiahasan.hisab.R.drawable.ic_status_synced else com.zakiahasan.hisab.R.drawable.ic_status_offline),
                             contentDescription = label,
                             tint = animInk,
                             modifier = Modifier.size(15.dp),

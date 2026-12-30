@@ -131,7 +131,7 @@ fun AiAgentScreen(
     onStopRealtimeCall: () -> Unit,
     onToggleRealtimeMute: () -> Unit,
     onSendRealtimeText: (String) -> Unit,
-    onResolveApproval: (Boolean) -> Unit,
+    onResolveApproval: (String, Boolean) -> Unit,
     onUndoTool: (String) -> Unit,
     onNewThread: () -> Unit,
     onSelectThread: (String) -> Unit,
@@ -376,8 +376,8 @@ fun AiAgentScreen(
             ToolApprovalCard(
                 pending = pending,
                 strings = strings,
-                onApprove = { onResolveApproval(true) },
-                onDeny = { onResolveApproval(false) },
+                onApprove = { onResolveApproval(pending.approvalId, true) },
+                onDeny = { onResolveApproval(pending.approvalId, false) },
                 modifier = Modifier.padding(horizontal = HisabSpacing.screenHorizontal, vertical = 8.dp),
             )
         }

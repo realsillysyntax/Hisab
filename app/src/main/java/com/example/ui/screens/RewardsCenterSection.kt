@@ -1,4 +1,5 @@
-package com.example.ui.screens
+﻿package com.example.ui.screens
+import com.zakiahasan.hisab.R
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -53,7 +54,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.R
 import com.example.i18n.AppLanguage
 import com.example.monetization.AdAvailabilityStatus
 import com.example.monetization.RewardHistoryEntry
@@ -770,7 +770,7 @@ private fun FontRewardRow(
 ) {
     val extra = LocalHisabExtraColors.current
     val title = if (isBn) spec.nameBn else spec.nameEn
-    val glyph = if (isBn) "অ" else "Aa"
+    val glyph = if (isBn) "à¦…" else "Aa"
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -908,7 +908,7 @@ private fun ActionButtonRow(
 private fun RewardHistoryRow(entry: RewardHistoryEntry) {
     val extra = LocalHisabExtraColors.current
     val fmt = remember { SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault()) }
-    val timeStr = if (entry.timestampMillis > 0L) fmt.format(Date(entry.timestampMillis)) else "—"
+    val timeStr = if (entry.timestampMillis > 0L) fmt.format(Date(entry.timestampMillis)) else "â€”"
     val iconRes = if (entry.itemType == RewardItemType.THEME) R.drawable.ic_tool_themes else R.drawable.ic_ui_sparkle
     val iconTint = if (entry.itemType == RewardItemType.THEME) extra.primary else extra.income
     val iconBg = if (entry.itemType == RewardItemType.THEME) extra.primarySoft else extra.incomeSoft
@@ -934,7 +934,7 @@ private fun RewardHistoryRow(entry: RewardHistoryEntry) {
                 overflow = TextOverflow.Ellipsis,
             )
             HisabText(
-                text = "${entry.itemType.key.uppercase()} · ${entry.source} · ${entry.eventId.take(10)}",
+                text = "${entry.itemType.key.uppercase()} Â· ${entry.source} Â· ${entry.eventId.take(10)}",
                 style = MaterialTheme.typography.labelSmall,
                 color = extra.textSecondary,
                 maxLines = 1,

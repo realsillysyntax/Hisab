@@ -554,6 +554,7 @@ class HisabAiAgentTest {
     @Test
     fun aiAgentScreenRendersAllThreeModesApprovalCardAndBanglaStrings() {
         var approvedClicked = false
+        var approvedApprovalId: String? = null
         var selectedMode = AiChatMode.TEXT
         val pending = PendingToolApproval(
             approvalId = "apr_1",
@@ -584,7 +585,10 @@ class HisabAiAgentTest {
                     onStopRealtimeCall = {},
                     onToggleRealtimeMute = {},
                     onSendRealtimeText = {},
-                    onResolveApproval = { approvedClicked = it },
+                    onResolveApproval = { approvalId, approved ->
+                        approvedApprovalId = approvalId
+                        approvedClicked = approved
+                    },
                     onUndoTool = {},
                     onNewThread = {},
                     onSelectThread = {},
@@ -608,6 +612,7 @@ class HisabAiAgentTest {
         composeRule.onNodeWithTag("ai_tool_approval_card").assertIsDisplayed()
         composeRule.onNodeWithTag("ai_approve_tool_btn").performClick()
         assertTrue(approvedClicked)
+        assertTrue(approvedApprovalId == "apr_1")
 
         // Verify Bangla localization parity
         val bn = aiAgentStringsFor(AppLanguage.BN)

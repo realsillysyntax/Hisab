@@ -1,4 +1,5 @@
-package com.example.ui.screens
+﻿package com.example.ui.screens
+import com.zakiahasan.hisab.R
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -98,7 +99,6 @@ import com.example.ui.components.EmptyStateKind
 import com.example.ui.components.HisabBudgetProgressBar
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.res.painterResource
-import com.example.R
 import com.example.ui.components.HisabAccountBadge
 import com.example.ui.components.HisabAvatar
 import com.example.ui.components.HisabCard
@@ -855,7 +855,7 @@ fun HomeDashboardScreen(
                                     .fillMaxWidth()
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                             ) {
-                                val useThreeCol = maxWidth >= 340.dp
+                                val useThreeCol = maxWidth >= 300.dp
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     if (useThreeCol) {
                                         Row(
@@ -863,13 +863,13 @@ fun HomeDashboardScreen(
                                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         ) {
                                             HeroMetricItem(
-                                                label = "↑ ${s.income}",
+                                                label = "â†‘ ${s.income}",
                                                 value = MoneyMath.formatMoney(heroIncomeMinor, heroCurrency, bnDigits, privacyMasked = masked),
                                                 color = heroIncomeColor,
                                                 modifier = Modifier.weight(1f),
                                             )
                                             HeroMetricItem(
-                                                label = "↓ ${s.expense}",
+                                                label = "â†“ ${s.expense}",
                                                 value = MoneyMath.formatMoney(heroExpenseMinor, heroCurrency, bnDigits, privacyMasked = masked),
                                                 color = heroExpenseColor,
                                                 modifier = Modifier.weight(1f),
@@ -913,13 +913,13 @@ fun HomeDashboardScreen(
                                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                                         ) {
                                             HeroMetricItem(
-                                                label = "↑ ${s.income}",
+                                                label = "â†‘ ${s.income}",
                                                 value = MoneyMath.formatMoney(heroIncomeMinor, heroCurrency, bnDigits, privacyMasked = masked),
                                                 color = heroIncomeColor,
                                                 modifier = Modifier.weight(1f),
                                             )
                                             HeroMetricItem(
-                                                label = "↓ ${s.expense}",
+                                                label = "â†“ ${s.expense}",
                                                 value = MoneyMath.formatMoney(heroExpenseMinor, heroCurrency, bnDigits, privacyMasked = masked),
                                                 color = heroExpenseColor,
                                                 modifier = Modifier.weight(1f),
@@ -987,13 +987,13 @@ fun HomeDashboardScreen(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         HeroMetricItem(
-                                            label = "↑ ${s.income}",
+                                            label = "â†‘ ${s.income}",
                                             value = MoneyMath.formatMoney(heroIncomeMinor, heroCurrency, bnDigits, privacyMasked = masked),
                                             color = heroIncomeColor,
                                             modifier = Modifier.weight(1f),
                                         )
                                         HeroMetricItem(
-                                            label = "↓ ${s.expense}",
+                                            label = "â†“ ${s.expense}",
                                             value = MoneyMath.formatMoney(heroExpenseMinor, heroCurrency, bnDigits, privacyMasked = masked),
                                             color = heroExpenseColor,
                                             modifier = Modifier.weight(1f),
@@ -1013,13 +1013,13 @@ fun HomeDashboardScreen(
                                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                                         ) {
                                             HeroMetricItem(
-                                                label = "↑ ${s.income}",
+                                                label = "â†‘ ${s.income}",
                                                 value = MoneyMath.formatMoney(heroIncomeMinor, heroCurrency, bnDigits, privacyMasked = masked),
                                                 color = heroIncomeColor,
                                                 modifier = Modifier.weight(1f),
                                             )
                                             HeroMetricItem(
-                                                label = "↓ ${s.expense}",
+                                                label = "â†“ ${s.expense}",
                                                 value = MoneyMath.formatMoney(heroExpenseMinor, heroCurrency, bnDigits, privacyMasked = masked),
                                                 color = heroExpenseColor,
                                                 modifier = Modifier.weight(1f),
@@ -1598,7 +1598,7 @@ fun HomeDashboardScreen(
             }
         }
 
-        // 7. Recent Transactions — clean grouped Swiss ledger card
+        // 7. Recent Transactions â€” clean grouped Swiss ledger card
         if (isWidgetShown(HomeWidgetId.RECENT_TRANSACTIONS)) {
         item {
             HisabStaggeredReveal(index = 5) {
@@ -1734,7 +1734,7 @@ fun HomeDashboardScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     HisabText(
-                        text = periodLabel + if (state.activePeriodWindow.isPartialInitialMonth) " · ${s.partialFirstMonthBadge}" else "",
+                        text = periodLabel + if (state.activePeriodWindow.isPartialInitialMonth) " Â· ${s.partialFirstMonthBadge}" else "",
                         style = MaterialTheme.typography.labelSmall,
                         color = extra.textSecondary,
                     )
@@ -1782,9 +1782,9 @@ fun HomeDashboardScreen(
                             MoneyMath.formatMoney(rem, cur, bnDigits, privacyMasked = masked),
                         )
                     }
-                    BreakdownRow("− ${s.committedBills}", MoneyMath.formatMoney(bd.upcomingBillsMinor, cur, bnDigits, privacyMasked = masked))
-                    BreakdownRow("− ${s.savingsReserved}", MoneyMath.formatMoney(bd.savingsReserveMinor, cur, bnDigits, privacyMasked = masked))
-                    BreakdownRow("÷ ${s.budgetDaysRemainingLabel}", daysStr)
+                    BreakdownRow("âˆ’ ${s.committedBills}", MoneyMath.formatMoney(bd.upcomingBillsMinor, cur, bnDigits, privacyMasked = masked))
+                    BreakdownRow("âˆ’ ${s.savingsReserved}", MoneyMath.formatMoney(bd.savingsReserveMinor, cur, bnDigits, privacyMasked = masked))
+                    BreakdownRow("Ã· ${s.budgetDaysRemainingLabel}", daysStr)
                     Spacer(Modifier.height(4.dp))
                     HisabText(
                         text = s.safeToSpendDisclaimer,
@@ -2058,7 +2058,7 @@ private fun HomeDuesCard(
                     } else if (urgentCount > 0) {
                         val urgText = if (bnDigits) MoneyMath.toBanglaDigits("$urgentCount") else "$urgentCount"
                         HisabText(
-                            text = "$urgText · ${s.dueSoon7Days}",
+                            text = "$urgText Â· ${s.dueSoon7Days}",
                             style = MaterialTheme.typography.labelSmall,
                             color = extra.warning,
                         )
@@ -2187,7 +2187,7 @@ private fun HomeDuesCard(
                             )
                             Spacer(Modifier.height(2.dp))
                             HisabText(
-                                text = "$kindTag · $statusLabel",
+                                text = "$kindTag Â· $statusLabel",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = badgeColor,
                                 maxLines = 1,
@@ -2421,3 +2421,4 @@ private fun BreakdownRow(label: String, value: String) {
         MoneyText(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
     }
 }
+

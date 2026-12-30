@@ -1,4 +1,5 @@
-package com.example.notifications
+﻿package com.example.notifications
+import com.zakiahasan.hisab.R
 
 import android.Manifest
 import android.app.NotificationChannel
@@ -14,7 +15,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
-import com.example.R
 import com.example.data.local.NotificationItemEntity
 import com.example.data.local.UserPreferences
 import com.example.i18n.AppLanguage
@@ -26,45 +26,45 @@ object HisabNotificationChannels {
         val channels = listOf(
             NotificationChannel(
                 NotificationConstants.CH_DAILY_ENTRY,
-                if (isBangla) "দৈনিক হিসাব রিমাইন্ডার" else "Daily Entry Reminders",
+                if (isBangla) "à¦¦à§ˆà¦¨à¦¿à¦• à¦¹à¦¿à¦¸à¦¾à¦¬ à¦°à¦¿à¦®à¦¾à¦‡à¦¨à§à¦¡à¦¾à¦°" else "Daily Entry Reminders",
                 NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
-                description = if (isBangla) "প্রতিদিনের খরচ লিখে রাখার হালকা রিমাইন্ডার" else "Gentle daily check-ins to log expenses"
+                description = if (isBangla) "à¦ªà§à¦°à¦¤à¦¿à¦¦à¦¿à¦¨à§‡à¦° à¦–à¦°à¦š à¦²à¦¿à¦–à§‡ à¦°à¦¾à¦–à¦¾à¦° à¦¹à¦¾à¦²à¦•à¦¾ à¦°à¦¿à¦®à¦¾à¦‡à¦¨à§à¦¡à¦¾à¦°" else "Gentle daily check-ins to log expenses"
             },
             NotificationChannel(
                 NotificationConstants.CH_BILLS,
-                if (isBangla) "বিল ও নিয়মিত পেমেন্ট" else "Bills & Recurring Payments",
+                if (isBangla) "à¦¬à¦¿à¦² à¦“ à¦¨à¦¿à§Ÿà¦®à¦¿à¦¤ à¦ªà§‡à¦®à§‡à¦¨à§à¦Ÿ" else "Bills & Recurring Payments",
                 NotificationManager.IMPORTANCE_HIGH,
             ).apply {
-                description = if (isBangla) "আসন্ন ও বকেয়া বিলের সতর্কতা" else "Upcoming and overdue recurring bill reminders"
+                description = if (isBangla) "à¦†à¦¸à¦¨à§à¦¨ à¦“ à¦¬à¦•à§‡à§Ÿà¦¾ à¦¬à¦¿à¦²à§‡à¦° à¦¸à¦¤à¦°à§à¦•à¦¤à¦¾" else "Upcoming and overdue recurring bill reminders"
             },
             NotificationChannel(
                 NotificationConstants.CH_DEBTS,
-                if (isBangla) "দেনা ও পাওনা" else "Debts & Receivables",
+                if (isBangla) "à¦¦à§‡à¦¨à¦¾ à¦“ à¦ªà¦¾à¦“à¦¨à¦¾" else "Debts & Receivables",
                 NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
-                description = if (isBangla) "দেনা পরিশোধ ও পাওনা টাকার রিমাইন্ডার" else "Repayment and money-receivable reminders"
+                description = if (isBangla) "à¦¦à§‡à¦¨à¦¾ à¦ªà¦°à¦¿à¦¶à§‹à¦§ à¦“ à¦ªà¦¾à¦“à¦¨à¦¾ à¦Ÿà¦¾à¦•à¦¾à¦° à¦°à¦¿à¦®à¦¾à¦‡à¦¨à§à¦¡à¦¾à¦°" else "Repayment and money-receivable reminders"
             },
             NotificationChannel(
                 NotificationConstants.CH_GOALS_BUDGETS,
-                if (isBangla) "বাজেট ও সঞ্চয়ের লক্ষ্য" else "Budgets & Savings Goals",
+                if (isBangla) "à¦¬à¦¾à¦œà§‡à¦Ÿ à¦“ à¦¸à¦žà§à¦šà§Ÿà§‡à¦° à¦²à¦•à§à¦·à§à¦¯" else "Budgets & Savings Goals",
                 NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
-                description = if (isBangla) "বাজেটের গতি ও সঞ্চয়ের মাইলফলক" else "Budget pacing alerts and savings milestones"
+                description = if (isBangla) "à¦¬à¦¾à¦œà§‡à¦Ÿà§‡à¦° à¦—à¦¤à¦¿ à¦“ à¦¸à¦žà§à¦šà§Ÿà§‡à¦° à¦®à¦¾à¦‡à¦²à¦«à¦²à¦•" else "Budget pacing alerts and savings milestones"
             },
             NotificationChannel(
                 NotificationConstants.CH_MONTHLY_SUMMARY,
-                if (isBangla) "মাসিক হিসাব ও সারসংক্ষেপ" else "Monthly Reports & Closing",
+                if (isBangla) "à¦®à¦¾à¦¸à¦¿à¦• à¦¹à¦¿à¦¸à¦¾à¦¬ à¦“ à¦¸à¦¾à¦°à¦¸à¦‚à¦•à§à¦·à§‡à¦ª" else "Monthly Reports & Closing",
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
-                description = if (isBangla) "মাস শেষের চেক-ইন ও রিপোর্ট তৈরি বার্তা" else "Month-end closing and monthly report summaries"
+                description = if (isBangla) "à¦®à¦¾à¦¸ à¦¶à§‡à¦·à§‡à¦° à¦šà§‡à¦•-à¦‡à¦¨ à¦“ à¦°à¦¿à¦ªà§‹à¦°à§à¦Ÿ à¦¤à§ˆà¦°à¦¿ à¦¬à¦¾à¦°à§à¦¤à¦¾" else "Month-end closing and monthly report summaries"
             },
             NotificationChannel(
                 NotificationConstants.CH_FRIEND_REMINDERS,
-                if (isBangla) "বন্ধুদের রিমাইন্ডার" else "Friend Reminders",
+                if (isBangla) "à¦¬à¦¨à§à¦§à§à¦¦à§‡à¦° à¦°à¦¿à¦®à¦¾à¦‡à¦¨à§à¦¡à¦¾à¦°" else "Friend Reminders",
                 NotificationManager.IMPORTANCE_HIGH,
             ).apply {
-                description = if (isBangla) "যৌথ খরচ বা পাওনা নিয়ে বন্ধুদের বন্ধুত্বপূর্ণ রিমাইন্ডার" else "Friendly nudges from friends about shared expenses"
+                description = if (isBangla) "à¦¯à§Œà¦¥ à¦–à¦°à¦š à¦¬à¦¾ à¦ªà¦¾à¦“à¦¨à¦¾ à¦¨à¦¿à§Ÿà§‡ à¦¬à¦¨à§à¦§à§à¦¦à§‡à¦° à¦¬à¦¨à§à¦§à§à¦¤à§à¦¬à¦ªà§‚à¦°à§à¦£ à¦°à¦¿à¦®à¦¾à¦‡à¦¨à§à¦¡à¦¾à¦°" else "Friendly nudges from friends about shared expenses"
             },
         )
         mgr.createNotificationChannels(channels)
@@ -163,8 +163,8 @@ object HisabNotifier {
         val item = NotificationItemEntity(
             id = "test_${System.currentTimeMillis()}",
             category = NotificationConstants.CAT_SYSTEM,
-            title = if (bn) "হিসাব টেস্ট নোটিফিকেশন" else "Hisab test notification",
-            body = if (bn) "সব ঠিক আছে! আপনার ডিভাইসে রিমাইন্ডার সঠিকভাবে কাজ করছে।"
+            title = if (bn) "à¦¹à¦¿à¦¸à¦¾à¦¬ à¦Ÿà§‡à¦¸à§à¦Ÿ à¦¨à§‹à¦Ÿà¦¿à¦«à¦¿à¦•à§‡à¦¶à¦¨" else "Hisab test notification",
+            body = if (bn) "à¦¸à¦¬ à¦ à¦¿à¦• à¦†à¦›à§‡! à¦†à¦ªà¦¨à¦¾à¦° à¦¡à¦¿à¦­à¦¾à¦‡à¦¸à§‡ à¦°à¦¿à¦®à¦¾à¦‡à¦¨à§à¦¡à¦¾à¦° à¦¸à¦ à¦¿à¦•à¦­à¦¾à¦¬à§‡ à¦•à¦¾à¦œ à¦•à¦°à¦›à§‡à¥¤"
             else "All set! Reminders are working properly on your device.",
             deepLinkRoute = NotificationConstants.ROUTE_SETTINGS_NOTIFICATIONS,
             dedupeKey = "test_${System.currentTimeMillis()}",

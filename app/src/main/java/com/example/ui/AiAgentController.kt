@@ -301,10 +301,16 @@ class AiAgentController(
                         }
 
                         override suspend fun requestUserApproval(pending: PendingToolApproval): Boolean {
-                            return approvalCoordinator.awaitDecision {
+                            return approvalCoordinator.awaitDecision(pending.approvalId) {
                                 _uiState.update { it.copy(pendingApproval = pending) }
                             }.also {
-                                _uiState.update { it.copy(pendingApproval = null) }
+                                _uiState.update { state ->
+                                    if (state.pendingApproval?.approvalId == pending.approvalId) {
+                                        state.copy(pendingApproval = null)
+                                    } else {
+                                        state
+                                    }
+                                }
                             }
                         }
                     },
@@ -352,9 +358,17 @@ class AiAgentController(
         }
     }
 
-    fun resolveToolApproval(approved: Boolean) {
-        _uiState.update { it.copy(pendingApproval = null) }
-        approvalCoordinator.resolve(approved)
+fun resolveToolApproval(approvalId: String, approved: Boolean) {
+        val resolved = approvalCoordinator.resolve(approvalId, approved)
+        if (resolved) {
+            _uiState.update { state ->
+                if (state.pendingApproval?.approvalId == approvalId) {
+                    state.copy(pendingApproval = null)
+                } else {
+                    state
+                }
+            }
+        }
     }
 
     fun undoToolAction(auditId: String) {
@@ -514,11 +528,17 @@ class AiAgentController(
                 }
 
                 override suspend fun onApprovalRequired(pending: PendingToolApproval): Boolean {
-                    return approvalCoordinator.awaitDecision {
-                        _uiState.update { it.copy(pendingApproval = pending) }
-                    }.also {
-                        _uiState.update { it.copy(pendingApproval = null) }
-                    }
+                    return approvalCoordinator.awaitDecision(pending.approvalId) {
+                                _uiState.update { it.copy(pendingApproval = pending) }
+                            }.also {
+                                _uiState.update { state ->
+                                    if (state.pendingApproval?.approvalId == pending.approvalId) {
+                                        state.copy(pendingApproval = null)
+                                    } else {
+                                        state
+                                    }
+                                }
+                            }
                 }
 
                 override fun onError(message: String) {

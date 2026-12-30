@@ -1,4 +1,5 @@
-package com.example.ui.screens
+﻿package com.example.ui.screens
+import com.zakiahasan.hisab.R
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -93,7 +94,6 @@ import com.example.ui.HisabUiState
 import com.example.ui.components.BrandedEmptyState
 import com.example.ui.components.EmptyStateKind
 import com.example.ui.components.HisabBudgetProgressBar
-import com.example.R
 import com.example.ui.components.HisabAccountBadge
 import com.example.ui.components.HisabCard
 import com.example.ui.components.HisabToolBadge
@@ -296,7 +296,7 @@ fun PlanHubScreen(
                                         }
                                         Column(horizontalAlignment = Alignment.End) {
                                             HisabText(
-                                                text = "${s.remaining} · $daysLeftText ${s.daysLeft}",
+                                                text = "${s.remaining} Â· $daysLeftText ${s.daysLeft}",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = extra.textSecondary,
                                             )
@@ -490,7 +490,7 @@ fun PlanHubScreen(
                                                 }
                                             }
                                             HisabText(
-                                                text = "$groupLabel · ${s.formatBudgetPeriod(b.period)} · $dateRangeLabel",
+                                                text = "$groupLabel Â· ${s.formatBudgetPeriod(b.period)} Â· $dateRangeLabel",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = extra.textSecondary,
                                             )
@@ -752,7 +752,7 @@ fun PlanHubScreen(
                                                 else -> "${s.dueDate}: ${planDateFmt.format(Date(bill.nextDueMillis))}"
                                             }
                                             HisabText(
-                                                text = "${s.formatSchedule(bill.schedule)} · $billDueStatus",
+                                                text = "${s.formatSchedule(bill.schedule)} Â· $billDueStatus",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = if (isOverdue) extra.expense else if (bill.active && billDelta <= 3) extra.warning else extra.textSecondary,
                                             )
@@ -885,7 +885,7 @@ fun PlanHubScreen(
                                                     border = BorderStroke(1.dp, extra.warning.copy(alpha = 0.35f)),
                                                 ) {
                                                     HisabText(
-                                                        text = "$snTxt · ${s.dueSoon7Days}",
+                                                        text = "$snTxt Â· ${s.dueSoon7Days}",
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = extra.warning,
                                                         fontWeight = FontWeight.SemiBold,
@@ -1033,7 +1033,7 @@ fun PlanHubScreen(
                                                 }
                                             }
                                             HisabText(
-                                                text = "${if (isLent) s.lent else s.borrowed} · ${if (debt.settled) s.settled else "${s.remaining}: ${MoneyMath.formatMoney(debt.remainingMinor, debt.currency, bnDigits, privacyMasked = masked)}"}",
+                                                text = "${if (isLent) s.lent else s.borrowed} Â· ${if (debt.settled) s.settled else "${s.remaining}: ${MoneyMath.formatMoney(debt.remainingMinor, debt.currency, bnDigits, privacyMasked = masked)}"}",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = if (debt.settled) extra.income else extra.textSecondary,
                                             )
@@ -1220,7 +1220,7 @@ fun PlanHubScreen(
                                             modifier = Modifier.weight(1f),
                                         )
                                         HisabSecondaryButton(
-                                            text = "−${MoneyMath.formatMoney(50000L, goal.currency, bnDigits)}",
+                                            text = "âˆ’${MoneyMath.formatMoney(50000L, goal.currency, bnDigits)}",
                                             onClick = { onAdjustGoal(goal, -50000L) },
                                             modifier = Modifier.weight(1f),
                                         )
@@ -1567,7 +1567,7 @@ fun PlanHubScreen(
                     Column(Modifier.weight(1f)) {
                         HisabText(m.budget.name, style = MaterialTheme.typography.titleLarge, color = extra.textPrimary)
                         HisabText(
-                            text = "${s.formatBudgetPeriod(m.budget.period)} · ${FinancialPeriodEngine.formatShortDateRange(m.windowStartMillis, m.windowEndExclusiveMillis, isBn, activeTz)}",
+                            text = "${s.formatBudgetPeriod(m.budget.period)} Â· ${FinancialPeriodEngine.formatShortDateRange(m.windowStartMillis, m.windowEndExclusiveMillis, isBn, activeTz)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = extra.textSecondary,
                         )
@@ -2082,7 +2082,7 @@ private fun SmartBudgetAnalysisCard(
                             fontWeight = FontWeight.SemiBold,
                         )
                         advice.highSpendAlerts.forEach { alert ->
-                            HisabText("• $alert", style = MaterialTheme.typography.bodySmall, color = extra.expense)
+                            HisabText("â€¢ $alert", style = MaterialTheme.typography.bodySmall, color = extra.expense)
                         }
                     }
                     if (advice.categoryRecommendations.isNotEmpty()) {
@@ -2093,7 +2093,7 @@ private fun SmartBudgetAnalysisCard(
                             fontWeight = FontWeight.SemiBold,
                         )
                         advice.categoryRecommendations.forEach { tip ->
-                            HisabText("• $tip", style = MaterialTheme.typography.bodySmall, color = extra.textSecondary)
+                            HisabText("â€¢ $tip", style = MaterialTheme.typography.bodySmall, color = extra.textSecondary)
                         }
                     }
                     if (advice.confidenceExplanation.isNotBlank()) {

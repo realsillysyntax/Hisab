@@ -1,4 +1,5 @@
-package com.example.ui.onboarding
+﻿package com.example.ui.onboarding
+import com.zakiahasan.hisab.R
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -63,7 +64,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.R
 import com.example.core.ExperienceProfile
 import com.example.core.ExperienceProfileCatalog
 import com.example.core.ProfileRecommendation
@@ -236,7 +236,7 @@ fun WelcomeIntroStep(
                 textAlign = TextAlign.Center,
             )
             HisabText(
-                text = "${strings.studioName} · ${strings.creatorBy}",
+                text = "${strings.studioName} Â· ${strings.creatorBy}",
                 style = MaterialTheme.typography.labelSmall,
                 color = extra.textSecondary.copy(alpha = 0.72f),
             )
@@ -353,7 +353,7 @@ fun SetupIntroStep(
     }
 }
 
-/** Language Selection Step (বাংলা / English) with instant live save */
+/** Language Selection Step (à¦¬à¦¾à¦‚à¦²à¦¾ / English) with instant live save */
 @Composable
 fun LanguageSelectionStep(
     selectedLanguage: AppLanguage,
@@ -382,8 +382,8 @@ fun LanguageSelectionStep(
         }
 
         LanguageChoiceCard(
-            badgeText = "বাং",
-            title = "বাংলা (বাংলাদেশ)",
+            badgeText = "à¦¬à¦¾à¦‚",
+            title = "à¦¬à¦¾à¦‚à¦²à¦¾ (à¦¬à¦¾à¦‚à¦²à¦¾à¦¦à§‡à¦¶)",
             subtitle = onboardingStrings.languageBnSubtitle,
             selected = selectedLanguage == AppLanguage.BN,
             savedHint = onboardingStrings.languageSavedHint,

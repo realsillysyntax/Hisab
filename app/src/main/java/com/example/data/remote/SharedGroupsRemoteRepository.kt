@@ -1,7 +1,7 @@
-package com.example.data.remote
+﻿package com.example.data.remote
+import com.zakiahasan.hisab.R
 
 import android.content.Context
-import com.example.R
 import com.example.data.local.SharedGroupAdjustmentEntity
 import com.example.data.local.SharedGroupEntity
 import com.example.data.local.SharedGroupExpenseEntity

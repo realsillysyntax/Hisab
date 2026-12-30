@@ -1,8 +1,8 @@
-package com.example.data.remote
+﻿package com.example.data.remote
+import com.zakiahasan.hisab.R
 
 import android.content.Context
 import androidx.annotation.Keep
-import com.example.R
 import com.example.core.HisabIdGenerator
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp

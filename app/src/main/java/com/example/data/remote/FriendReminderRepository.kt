@@ -1,8 +1,8 @@
-package com.example.data.remote
+﻿package com.example.data.remote
+import com.zakiahasan.hisab.R
 
 import android.content.Context
 import androidx.annotation.Keep
-import com.example.R
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentId
@@ -110,7 +110,7 @@ object FriendReminderRules {
  *
  * NOTE: Cross-device closed-app FCM push delivery from Client A -> Client B requires a
  * server-side Cloud Function trigger watching `/friendReminders/{id}` and dispatching to
- * `/users/{toUid}/fcmTokens/{tokenId}` using Firebase Admin SDK—no FCM server key is ever shipped in the APK.
+ * `/users/{toUid}/fcmTokens/{tokenId}` using Firebase Admin SDKâ€”no FCM server key is ever shipped in the APK.
  */
 class FriendReminderRepository private constructor(private val dbProvider: () -> FirebaseFirestore) {
     private val db: FirebaseFirestore by lazy { dbProvider() }

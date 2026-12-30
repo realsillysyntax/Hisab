@@ -1,4 +1,5 @@
-package com.example.ui.onboarding
+﻿package com.example.ui.onboarding
+import com.zakiahasan.hisab.R
 
 import android.graphics.Paint
 import android.graphics.PorterDuff
@@ -67,7 +68,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.res.ResourcesCompat
-import com.example.R
 import com.example.core.ExperienceProfile
 import com.example.i18n.OnboardingStrings
 import com.example.ui.ProfileInitProgressState
@@ -79,10 +79,10 @@ import kotlin.math.min
 private val EditorialEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 /**
- * Redesigned, cinema-grade profile entry & loading screen for **Hisab — হিসাব**.
+ * Redesigned, cinema-grade profile entry & loading screen for **Hisab â€” à¦¹à¦¿à¦¸à¦¾à¦¬**.
  *
  * Choreography:
- * 1. Elegant **Hisab — হিসাব** brand lockup fades in cleanly.
+ * 1. Elegant **Hisab â€” à¦¹à¦¿à¦¸à¦¾à¦¬** brand lockup fades in cleanly.
  * 2. Selected profile title (`STUDENT`, `PERSONAL`, or `PROFESSIONAL`) reveals **letter by letter**
  *    as crisp luminous silhouettes.
  * 3. Each letter immediately fills internally using an isolated per-letter `saveLayer` +
@@ -264,7 +264,7 @@ fun LetterFillCinematicScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                // TOP: Refined Hisab — হিসাব Brand Lockup
+                // TOP: Refined Hisab â€” à¦¹à¦¿à¦¸à¦¾à¦¬ Brand Lockup
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp),

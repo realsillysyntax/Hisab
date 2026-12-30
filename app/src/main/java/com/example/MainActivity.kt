@@ -1,4 +1,5 @@
-package com.example
+﻿package com.example
+import com.zakiahasan.hisab.R
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -143,7 +144,6 @@ import com.example.ui.splash.BrandedSplashScreen
 import com.example.ui.theme.HisabMotion
 import com.example.ui.theme.HisabTheme
 import androidx.compose.ui.res.painterResource
-import com.example.R
 import com.example.ui.components.HisabIconPack
 import com.example.ui.theme.LocalHisabExtraColors
 import com.example.ui.theme.LocalReducedMotion
@@ -729,7 +729,7 @@ private fun HisabRoot(
                                                 onStopRealtimeCall = { vm.aiAgent?.stopRealtimeCall() },
                                                 onToggleRealtimeMute = { vm.aiAgent?.toggleRealtimeMute() },
                                                 onSendRealtimeText = { vm.aiAgent?.sendRealtimeText(it) },
-                                                onResolveApproval = { vm.aiAgent?.resolveToolApproval(it) },
+                                                onResolveApproval = { approvalId, approved -> vm.aiAgent?.resolveToolApproval(approvalId, approved) },
                                                 onUndoTool = { vm.aiAgent?.undoToolAction(it) },
                                                 onNewThread = { vm.aiAgent?.startNewThread() },
                                                 onSelectThread = { vm.aiAgent?.selectThread(it) },

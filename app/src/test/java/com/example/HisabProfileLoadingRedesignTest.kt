@@ -1,4 +1,5 @@
-package com.example
+﻿package com.example
+import com.zakiahasan.hisab.R
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -210,3 +211,4 @@ class HisabProfileLoadingRedesignTest {
         }
     }
 }
+

@@ -1,4 +1,5 @@
-package com.example
+﻿package com.example
+import com.zakiahasan.hisab.R
 
 import android.content.Context
 import androidx.core.content.ContextCompat
@@ -147,3 +148,4 @@ class HisabIconPackRobolectricTest {
         composeRule.onNodeWithContentDescription("Theme Studio").assertIsDisplayed()
     }
 }
+

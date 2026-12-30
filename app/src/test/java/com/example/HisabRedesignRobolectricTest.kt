@@ -1,4 +1,5 @@
 package com.example
+import com.zakiahasan.hisab.R
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -96,8 +97,8 @@ class HisabRedesignRobolectricTest {
     val composeRule = createComposeRule()
 
     private fun sampleCategories() = listOf(
-        CategoryEntity("cat_food", "Food", "খাবার", "EXPENSE", "restaurant", 0xFFFF786E),
-        CategoryEntity("cat_salary", "Salary", "বেতন", "INCOME", "payments", 0xFF35D6A1),
+        CategoryEntity("cat_food", "Food", "à¦–à¦¾à¦¬à¦¾à¦°", "EXPENSE", "restaurant", 0xFFFF786E),
+        CategoryEntity("cat_salary", "Salary", "à¦¬à§‡à¦¤à¦¨", "INCOME", "payments", 0xFF35D6A1),
     )
 
     private fun sampleAccounts() = listOf(
@@ -241,7 +242,7 @@ class HisabRedesignRobolectricTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText(bnStrings.appTitle).assertIsDisplayed()
-        composeRule.onNodeWithText("৳৬২,০০০").assertIsDisplayed()
+        composeRule.onNodeWithText("\u09F3\u09EC\u09E8,\u09E6\u09E6\u09E6").assertIsDisplayed()
         composeRule.onNodeWithTag("safe_to_spend_pill").assertIsDisplayed()
         composeRule.onNodeWithTag("notifications_button").performClick()
         composeRule.waitForIdle()
@@ -286,7 +287,7 @@ class HisabRedesignRobolectricTest {
 
         assertFalse(observedDarkFlag)
         assertEquals(LightBackground, observedBackground)
-        composeRule.onNodeWithText("৳50,000").assertIsDisplayed()
+        composeRule.onNodeWithText("\u09F350,000").assertIsDisplayed()
         composeRule.onNodeWithTag("home_scroll_list").performScrollToNode(hasTestTag("quick_expense_btn"))
         composeRule.onNodeWithTag("quick_expense_btn").assertIsDisplayed()
         composeRule.onNodeWithTag("quick_income_btn").assertIsDisplayed()
@@ -641,7 +642,7 @@ class HisabRedesignRobolectricTest {
         }
 
         // Verify script-aware AnnotatedString routing for mixed Bangla-English strings
-        val mixedText = "Hisab-হিসাব · ৳৫০,০০০ − €10"
+        val mixedText = "Hisab-à¦¹à¦¿à¦¸à¦¾à¦¬ Â· à§³à§«à§¦,à§¦à§¦à§¦ âˆ’ â‚¬10"
         val annotated = hisabMixedScriptString(mixedText)
         val spans = annotated.spanStyles
         assertTrue(
@@ -650,15 +651,15 @@ class HisabRedesignRobolectricTest {
         )
         assertTrue(
             "Bangla script spans must use PurnoPranFontFamily",
-            spans.any { annotated.text.substring(it.start, it.end) == "হিসাব" && it.item.fontFamily == PurnoPranFontFamily }
+            spans.any { annotated.text.substring(it.start, it.end) == "à¦¹à¦¿à¦¸à¦¾à¦¬" && it.item.fontFamily == PurnoPranFontFamily }
         )
         assertTrue(
             "Taka symbol & Bangla digits must use PurnoPranFontFamily",
-            spans.any { annotated.text.substring(it.start, it.end) == "৳৫০" && it.item.fontFamily == PurnoPranFontFamily }
+            spans.any { annotated.text.substring(it.start, it.end) == "à§³à§«à§¦" && it.item.fontFamily == PurnoPranFontFamily }
         )
         assertTrue(
             "Missing math/currency symbols must use SymbolFallbackFontFamily",
-            spans.any { annotated.text.substring(it.start, it.end) == "−" && it.item.fontFamily == SymbolFallbackFontFamily }
+            spans.any { annotated.text.substring(it.start, it.end) == "âˆ’" && it.item.fontFamily == SymbolFallbackFontFamily }
         )
 
         // Verify MaterialTheme.typography switches primary font between English & Bangla while rendering mixed text
@@ -674,21 +675,21 @@ class HisabRedesignRobolectricTest {
             ) {
                 if (isBn) {
                     banglaBodyFamily = MaterialTheme.typography.bodyLarge.fontFamily
-                    HisabText(text = "Hisab-হিসাব · ৳৫০,০০০")
+                    HisabText(text = "Hisab-à¦¹à¦¿à¦¸à¦¾à¦¬ Â· à§³à§«à§¦,à§¦à§¦à§¦")
                 } else {
                     englishBodyFamily = MaterialTheme.typography.bodyLarge.fontFamily
-                    HisabText(text = "Hisab-হিসাব · ৳50,000")
+                    HisabText(text = "Hisab-à¦¹à¦¿à¦¸à¦¾à¦¬ Â· \u09F350,000")
                 }
             }
         }
         composeRule.waitForIdle()
         assertEquals(PlaytimeFontFamily, englishBodyFamily)
-        composeRule.onNodeWithText("Hisab-হিসাব · ৳50,000").assertIsDisplayed()
+        composeRule.onNodeWithText("Hisab-à¦¹à¦¿à¦¸à¦¾à¦¬ Â· \u09F350,000").assertIsDisplayed()
 
         isBanglaState.value = true
         composeRule.waitForIdle()
         assertEquals(PurnoPranFontFamily, banglaBodyFamily)
-        composeRule.onNodeWithText("Hisab-হিসাব · ৳৫০,০০০").assertIsDisplayed()
+        composeRule.onNodeWithText("Hisab-à¦¹à¦¿à¦¸à¦¾à¦¬ Â· à§³à§«à§¦,à§¦à§¦à§¦").assertIsDisplayed()
     }
 
     @Test
@@ -916,7 +917,7 @@ class HisabRedesignRobolectricTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("৳58,500").assertIsDisplayed()
+        composeRule.onNodeWithText("à§³58,500").assertIsDisplayed()
         composeRule.onNodeWithTag("home_scroll_list").performScrollToNode(hasText(s.weeklyChartTitle))
         composeRule.onNodeWithText(s.weeklyChartTitle).assertIsDisplayed()
         composeRule.onNodeWithTag("home_scroll_list").performScrollToNode(hasText("Dinner"))
@@ -926,7 +927,7 @@ class HisabRedesignRobolectricTest {
         composeRule.onNodeWithTag("toggle_privacy_button").performClick()
         composeRule.waitForIdle()
         assertTrue(maskedState.value)
-        assertTrue(composeRule.onAllNodesWithText("৳ ••••").fetchSemanticsNodes().isNotEmpty())
+        assertTrue(composeRule.onAllNodesWithText("à§³ â€¢â€¢â€¢â€¢").fetchSemanticsNodes().isNotEmpty())
     }
 
     @Test
@@ -1156,7 +1157,7 @@ class HisabRedesignRobolectricTest {
         composeRule.onNodeWithText(s.tabGoals).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Emergency Fund").assertIsDisplayed()
-        composeRule.onNodeWithText("+৳500").performClick()
+        composeRule.onNodeWithText("+\u09F3500").performClick()
         composeRule.waitForIdle()
         assertEquals(50000L, depositedGoalDelta)
         assertFalse(zeroBasedToggled)
@@ -1397,8 +1398,8 @@ class HisabRedesignRobolectricTest {
             HisabTheme(themeMode = ThemeMode.DARK) {
                 androidx.compose.foundation.layout.Column {
                     HisabHeroGlassCard {
-                        HisabText("Hisab-হিসাব Hero", color = Color.White)
-                        HisabMetricBadge(label = "+৳12,500", tone = MetricTone.INCOME)
+                        HisabText("Hisab-à¦¹à¦¿à¦¸à¦¾à¦¬ Hero", color = Color.White)
+                        HisabMetricBadge(label = "+à§³12,500", tone = MetricTone.INCOME)
                     }
                     HisabSearchField(
                         query = searchVal,
@@ -1417,7 +1418,7 @@ class HisabRedesignRobolectricTest {
                         title = "Category Breakdown",
                         subtitle = "This month",
                         tableRows = listOf(
-                            HisabChartTableRow("Food", "৳4,500", "45%", Color(0xFFEF4444)),
+                            HisabChartTableRow("Food", "à§³4,500", "45%", Color(0xFFEF4444)),
                         ),
                         toggleContentDescription = "Toggle table view",
                     ) {
@@ -1428,8 +1429,8 @@ class HisabRedesignRobolectricTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("Hisab-হিসাব Hero").assertIsDisplayed()
-        composeRule.onNodeWithText("+৳12,500").assertIsDisplayed()
+        composeRule.onNodeWithText("Hisab-à¦¹à¦¿à¦¸à¦¾à¦¬ Hero").assertIsDisplayed()
+        composeRule.onNodeWithText("+à§³12,500").assertIsDisplayed()
         composeRule.onNodeWithTag("test_search_field").performTextInput("Bazar")
         assertEquals("Bazar", searchVal)
 
@@ -1440,7 +1441,7 @@ class HisabRedesignRobolectricTest {
         composeRule.onNodeWithContentDescription("Toggle table view").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Food").assertIsDisplayed()
-        composeRule.onNodeWithText("৳4,500").assertIsDisplayed()
+        composeRule.onNodeWithText("à§³4,500").assertIsDisplayed()
     }
 
     @Test
@@ -1486,16 +1487,16 @@ class HisabRedesignRobolectricTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("৳62,000").assertIsDisplayed()
+        composeRule.onNodeWithText("\u09F362,000").assertIsDisplayed()
         composeRule.onNodeWithTag("home_scroll_list").performScrollToNode(hasTestTag("home_account_card_acc_bkash"))
         composeRule.onNodeWithTag("home_account_card_acc_bkash").performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("home_scroll_list").performScrollToNode(hasTestTag("home_reset_account_filter"))
-        composeRule.onNode(hasText("৳12,000") and hasAnyAncestor(hasTestTag("home_hero_card"))).assertIsDisplayed()
+        composeRule.onNode(hasText("\u09F312,000") and hasAnyAncestor(hasTestTag("home_hero_card"))).assertIsDisplayed()
         composeRule.onNodeWithTag("home_reset_account_filter").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("৳62,000").assertIsDisplayed()
+        composeRule.onNodeWithText("\u09F362,000").assertIsDisplayed()
 
         composeRule.onNodeWithTag("home_scroll_list").performScrollToNode(hasTestTag("home_range_30d"))
         composeRule.onNodeWithTag("home_range_30d").performClick()
@@ -1520,7 +1521,7 @@ class HisabRedesignRobolectricTest {
             ),
         )
         val manyCats = (1..7).map { idx ->
-            CategoryEntity("cat_$idx", "Category $idx", "ক্যাটাগরি $idx", "EXPENSE", "shopping_bag", 0xFF3B82F6)
+            CategoryEntity("cat_$idx", "Category $idx", "à¦•à§à¦¯à¦¾à¦Ÿà¦¾à¦—à¦°à¦¿ $idx", "EXPENSE", "shopping_bag", 0xFF3B82F6)
         }
         val manyTxs = (1..7).map { idx ->
             TransactionEntity(
@@ -1588,7 +1589,7 @@ class HisabRedesignRobolectricTest {
                 categoryId = "cat_food",
                 accountId = "acc_cash",
                 txTimestampMillis = now,
-                description = "দুপুরের খাবার",
+                description = "à¦¦à§à¦ªà§à¦°à§‡à¦° à¦–à¦¾à¦¬à¦¾à¦°",
             ),
         )
         val state = HisabUiState(
@@ -1620,11 +1621,11 @@ class HisabRedesignRobolectricTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("ledger_search_input").assertIsDisplayed()
-        composeRule.onNodeWithText("দুপুরের খাবার").assertIsDisplayed()
+        composeRule.onNodeWithText("à¦¦à§à¦ªà§à¦°à§‡à¦° à¦–à¦¾à¦¬à¦¾à¦°").assertIsDisplayed()
 
         showAccounts.value = true
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("৳৬২,০০০").assertIsDisplayed()
+        composeRule.onNodeWithText("\u09F3\u09EC\u09E8,\u09E6\u09E6\u09E6").assertIsDisplayed()
         composeRule.onNodeWithText("Cash Wallet").assertIsDisplayed()
     }
 
@@ -1860,3 +1861,4 @@ class HisabRedesignRobolectricTest {
         }
     }
 }
+

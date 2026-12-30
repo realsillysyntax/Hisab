@@ -1,4 +1,5 @@
-package com.example.ui.components
+﻿package com.example.ui.components
+import com.zakiahasan.hisab.R
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -33,7 +34,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.R
 import com.example.core.ExperienceProfileCatalog
 import com.example.core.ExperienceProfileConfig
 import com.example.core.MoneyMath

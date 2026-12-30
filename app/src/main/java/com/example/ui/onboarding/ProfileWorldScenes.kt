@@ -1,4 +1,5 @@
-package com.example.ui.onboarding
+﻿package com.example.ui.onboarding
+import com.zakiahasan.hisab.R
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -23,7 +24,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.example.R
 import com.example.core.ExperienceProfile
 import kotlin.math.PI
 import kotlin.math.cos

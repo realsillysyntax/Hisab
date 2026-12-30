@@ -1,7 +1,7 @@
-package com.example.core
+﻿package com.example.core
+import com.zakiahasan.hisab.R
 
 import androidx.annotation.DrawableRes
-import com.example.R
 import com.example.data.local.CategoryEntity
 import com.example.i18n.HisabStrings
 

@@ -198,11 +198,11 @@ object ToolSecurityGuard {
         }
 
         val tier = tool.spec.permissionTier
-        val requiresApproval = when (policy) {
-            ToolSafetyPolicy.TIERED_SAFETY -> tier == ToolPermissionTier.DESTRUCTIVE
-            ToolSafetyPolicy.CONFIRM_ALL_WRITES -> tier == ToolPermissionTier.WRITE || tier == ToolPermissionTier.DESTRUCTIVE
-            ToolSafetyPolicy.FULL_AUTO -> false
-        }
+
+        // All write and destructive actions require explicit approval.
+        val requiresApproval =
+            tier == ToolPermissionTier.WRITE ||
+            tier == ToolPermissionTier.DESTRUCTIVE
 
         return if (requiresApproval) {
             SecurityDecision.RequireApproval(

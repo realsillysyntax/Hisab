@@ -1,4 +1,5 @@
-package com.example.ui.theme
+﻿package com.example.ui.theme
+import com.zakiahasan.hisab.R
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.SpringSpec
@@ -10,7 +11,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.R
 import com.example.core.ExperienceProfile
 
 enum class ModeEmptyStateStyle {

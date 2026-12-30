@@ -1,4 +1,5 @@
-package com.example.ui.theme
+﻿package com.example.ui.theme
+import com.zakiahasan.hisab.R
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.AnnotatedString
@@ -10,7 +11,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import com.example.R
 
 /**
  * Primary English typeface: Playtime Regular (`playtime_regular.ttf`) with Oblique for italics.
@@ -38,8 +38,8 @@ val PurnoPranFontFamily = FontFamily(
 
 /**
  * Technical / mathematical symbol fallback for glyphs absent from Playtime or Li Purno Pran Unicode
- * (e.g. U+2212 minus '−', U+2192 arrow '→', U+2248 '≈', U+2022 '•', U+20AC '€', U+00A3 '£',
- * U+25B2/25BC triangles, U+00D7 '×', U+00F7 '÷').
+ * (e.g. U+2212 minus 'âˆ’', U+2192 arrow 'â†’', U+2248 'â‰ˆ', U+2022 'â€¢', U+20AC 'â‚¬', U+00A3 'Â£',
+ * U+25B2/25BC triangles, U+00D7 'Ã—', U+00F7 'Ã·').
  */
 val SymbolFallbackFontFamily = FontFamily(
     Font(R.font.inter_regular, FontWeight.Normal, FontStyle.Normal),
@@ -66,7 +66,7 @@ private fun classifyChar(ch: Char): ScriptRunKind = when {
 
 /**
  * Script-aware AnnotatedString builder:
- * - Bengali Unicode runs (U+0980..U+09FF, including ৳ U+09F3, digits ০-৯, and ।/॥) -> [PurnoPranFontFamily]
+ * - Bengali Unicode runs (U+0980..U+09FF, including à§³ U+09F3, digits à§¦-à§¯, and à¥¤/à¥¥) -> [PurnoPranFontFamily]
  * - English / Latin alphanumeric runs (A-Z, a-z, 0-9) -> [PlaytimeFontFamily]
  * - Special UI/math symbols missing from custom fonts -> [SymbolFallbackFontFamily]
  * - Punctuation/whitespace inherits the ambient Typography fontFamily cleanly.
@@ -120,7 +120,7 @@ fun buildHisabTypography(
     val scaleBoost = if (isBangla) fontPair.scaleBoostBn else 1.0f
 
     return Typography(
-        // Display / Hero balances: 32–36sp
+        // Display / Hero balances: 32â€“36sp
         displayLarge = TextStyle(
             fontFamily = displayFamily,
             fontWeight = FontWeight.Bold,
@@ -135,7 +135,7 @@ fun buildHisabTypography(
             lineHeight = (38 * scaleBoost).sp,
             letterSpacing = (-0.4).sp,
         ),
-        // Screen titles: 22–26sp
+        // Screen titles: 22â€“26sp
         headlineLarge = TextStyle(
             fontFamily = displayFamily,
             fontWeight = FontWeight.Bold,
@@ -150,7 +150,7 @@ fun buildHisabTypography(
             lineHeight = (30 * scaleBoost).sp,
             letterSpacing = (-0.2).sp,
         ),
-        // Section headings: 19–20sp
+        // Section headings: 19â€“20sp
         headlineSmall = TextStyle(
             fontFamily = displayFamily,
             fontWeight = FontWeight.SemiBold,
@@ -183,7 +183,7 @@ fun buildHisabTypography(
             fontSize = (15 * scaleBoost).sp,
             lineHeight = (22 * scaleBoost).sp,
         ),
-        // Secondary metadata: 13.5–14sp
+        // Secondary metadata: 13.5â€“14sp
         titleSmall = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.Medium,

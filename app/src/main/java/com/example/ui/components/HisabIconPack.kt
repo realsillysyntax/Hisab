@@ -1,4 +1,5 @@
-package com.example.ui.components
+﻿package com.example.ui.components
+import com.zakiahasan.hisab.R
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
@@ -19,10 +20,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.R
 
 /**
- * Centralized bespoke duotone icon & multi-color wallet emblem registry for Hisab-হিসাব.
+ * Centralized bespoke duotone icon & multi-color wallet emblem registry for Hisab-à¦¹à¦¿à¦¸à¦¾à¦¬.
  *
  * All icons are 100% original bundled Android Vector Drawables (`res/drawable/ic_*.xml`)
  * crafted with cohesive optical weight, rounded geometry, and two-tone alpha depth so they

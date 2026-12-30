@@ -1,4 +1,5 @@
-package com.example.ui.splash
+﻿package com.example.ui.splash
+import com.zakiahasan.hisab.R
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -44,7 +45,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import com.example.R
 import com.example.ui.components.HisabText
 import com.example.ui.theme.HisabMotion
 import com.example.ui.theme.LocalHisabExtraColors
@@ -56,7 +56,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun BrandedSplashScreen(
     appReady: Boolean = true,
-    appTitle: String = "Hisab-হিসাব",
+    appTitle: String = "Hisab-à¦¹à¦¿à¦¸à¦¾à¦¬",
     tagline: String = "Track Every Taka.",
     onFinished: () -> Unit,
 ) {
@@ -208,7 +208,7 @@ fun BrandedSplashScreen(
             Spacer(Modifier.height(28.dp))
 
             HisabText(
-                text = "Edgar · EDGARWORKS",
+                text = "Edgar Â· EDGARWORKS",
                 color = extra.textSecondary,
                 style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.6.sp),
                 modifier = Modifier.alpha(creditAlpha.value),

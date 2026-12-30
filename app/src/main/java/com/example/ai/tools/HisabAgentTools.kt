@@ -1,4 +1,5 @@
-package com.example.ai.tools
+﻿package com.example.ai.tools
+import com.zakiahasan.hisab.R
 
 import com.example.ai.AgentNavDestination
 import com.example.ai.ToolPermissionTier
@@ -638,7 +639,7 @@ object HisabAgentToolKit {
             parameters = listOf(
                 ToolParameterSpec("txType", JsonParamType.STRING, "Transaction type", required = true, enumValues = listOf("EXPENSE", "INCOME", "TRANSFER", "REFUND", "DEBT_RECEIVED", "DEBT_REPAYMENT", "CREDIT_CARD_PAYMENT", "ADJUSTMENT")),
                 ToolParameterSpec("amount", JsonParamType.NUMBER, "Positive amount in major currency units (e.g. 350 or 49.50)", required = true, minNumber = 0.01, maxNumber = MAX_MONEY_AMOUNT),
-                ToolParameterSpec("category", JsonParamType.STRING, "Category ID or English/Bangla name (e.g. 'Food & Dining', 'খাবার', 'Transport', 'Salary')"),
+                ToolParameterSpec("category", JsonParamType.STRING, "Category ID or English/Bangla name (e.g. 'Food & Dining', 'à¦–à¦¾à¦¬à¦¾à¦°', 'Transport', 'Salary')"),
                 ToolParameterSpec("account", JsonParamType.STRING, "Source account ID or name (e.g. 'Cash', 'bKash', 'Nagad', 'Bank'). Defaults to last used account."),
                 ToolParameterSpec("toAccount", JsonParamType.STRING, "Destination account ID or name (required for TRANSFER or CREDIT_CARD_PAYMENT)"),
                 ToolParameterSpec("description", JsonParamType.STRING, "Short human description of the transaction", required = true),

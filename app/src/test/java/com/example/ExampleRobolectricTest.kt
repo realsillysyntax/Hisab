@@ -1,4 +1,5 @@
-package com.example
+﻿package com.example
+import com.zakiahasan.hisab.R
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
@@ -19,3 +20,4 @@ class ExampleRobolectricTest {
     assertTrue("Expected non-blank app_name", appName.isNotBlank())
   }
 }
+

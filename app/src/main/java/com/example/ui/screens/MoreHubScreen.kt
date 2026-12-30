@@ -1,4 +1,5 @@
-package com.example.ui.screens
+﻿package com.example.ui.screens
+import com.zakiahasan.hisab.R
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.BorderStroke
@@ -55,7 +56,6 @@ import com.example.core.MoreToolId
 import com.example.ui.HisabUiState
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.res.painterResource
-import com.example.R
 import com.example.ui.components.HisabCard
 import com.example.ui.components.HisabStaggeredReveal
 import com.example.ui.components.HisabText
@@ -364,7 +364,7 @@ fun MoreHubScreen(
                                     title = s.duesAndDebtsTitle,
                                     subtitle = if (overdueCount > 0) {
                                         val ovNum = if (bnDigits) MoneyMath.toBanglaDigits("$overdueCount") else "$overdueCount"
-                                        "$ovNum ${s.overdue} · ${s.duesAndDebtsDesc}"
+                                        "$ovNum ${s.overdue} Â· ${s.duesAndDebtsDesc}"
                                     } else s.duesAndDebtsDesc,
                                     iconRes = R.drawable.ic_tool_debts,
                                     iconTint = if (overdueCount > 0) extra.expense else extra.primary,
