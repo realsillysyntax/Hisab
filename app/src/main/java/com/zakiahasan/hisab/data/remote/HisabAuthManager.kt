@@ -33,6 +33,7 @@ import com.zakiahasan.hisab.core.ProfilePictureHelper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
@@ -102,6 +103,18 @@ object HisabAuthManager {
         lastCredentialPhotoUid = null
     }
 
+    private fun isOAuthConfigMismatchMessage(raw: String): Boolean =
+        raw.contains("28444") ||
+            raw.contains("12500") ||
+            raw.contains("10:") ||
+            raw.contains("DEVELOPER_ERROR", ignoreCase = true) ||
+            raw.contains("configuration", ignoreCase = true) ||
+            raw.contains("not set up", ignoreCase = true) ||
+            raw.contains("whitelisted", ignoreCase = true) ||
+            raw.contains("oauth", ignoreCase = true) ||
+            raw.contains("sha-1", ignoreCase = true) ||
+            raw.contains("sha1", ignoreCase = true)
+
     /**
      * Converts Credential Manager and Firebase Auth exceptions into clear, actionable messages
      * without leaking secrets or internal tokens.
@@ -124,10 +137,7 @@ object HisabAuthManager {
             "Sign-in failed (${error.errorCode}). Please try again."
         is GetCredentialException -> {
             val msg = error.message.orEmpty()
-            if (msg.contains("DEVELOPER_ERROR", ignoreCase = true) ||
-                msg.contains("28444") ||
-                msg.contains("10:")
-            ) {
+            if (isOAuthConfigMismatchMessage(msg)) {
                 "Google Sign-In configuration mismatch (DEVELOPER_ERROR). Ensure this build's SHA-1 fingerprint is registered in Firebase Console."
             } else {
                 error.localizedMessage ?: "Google Sign-In failed"
@@ -138,10 +148,7 @@ object HisabAuthManager {
 
     fun classifyCancellationMessage(error: GetCredentialCancellationException): String {
         val raw = error.message.orEmpty()
-        return if (raw.contains("28444") ||
-            raw.contains("DEVELOPER_ERROR", ignoreCase = true) ||
-            raw.contains("configuration", ignoreCase = true)
-        ) {
+        return if (isOAuthConfigMismatchMessage(raw)) {
             "Google Sign-In was cancelled due to a configuration mismatch. Verify this build's SHA-1 fingerprint in Firebase Console."
         } else {
             "Google Sign-In was cancelled. Select a Google account to continue."
@@ -232,6 +239,11 @@ object HisabAuthManager {
             onUnauthenticated()
             return
         }
+        if (!scope.isActive) {
+            autoSignInInFlight.set(false)
+            onUnauthenticated()
+            return
+        }
         val googleIdOption = GetGoogleIdOption.Builder()
             .setFilterByAuthorizedAccounts(true)
             .setServerClientId(clientId)
@@ -240,7 +252,7 @@ object HisabAuthManager {
         val request = GetCredentialRequest.Builder()
             .addCredentialOption(googleIdOption)
             .build()
-        scope.launch {
+        val job = scope.launch {
             try {
                 val cred = credentialManager.getCredential(activity, request).credential
                 if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
@@ -249,11 +261,13 @@ object HisabAuthManager {
                         onUnauthenticated()
                         return@launch
                     }
-                    val user = exchangeGoogleCredential(googleCred)
-                    if (user != null) {
-                        onAuthSuccess(user)
-                    } else {
-                        onUnauthenticated()
+                    withContext(NonCancellable) {
+                        val user = exchangeGoogleCredential(googleCred)
+                        if (user != null) {
+                            onAuthSuccess(user)
+                        } else {
+                            onUnauthenticated()
+                        }
                     }
                 } else {
                     onUnauthenticated()
@@ -265,10 +279,9 @@ object HisabAuthManager {
                     clearCredentialPhoto()
                 }
                 onUnauthenticated()
-            } finally {
-                autoSignInInFlight.set(false)
             }
         }
+        job.invokeOnCompletion { autoSignInInFlight.set(false) }
     }
 
     /**
@@ -305,11 +318,16 @@ object HisabAuthManager {
             onAuthError("Google Sign-In configuration missing: default_web_client_id is empty")
             return
         }
+        if (!scope.isActive) {
+            interactiveSignInInFlight.set(false)
+            onAuthError("Sign-in screen is no longer active. Please try again.")
+            return
+        }
         val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
         val request = GetCredentialRequest.Builder()
             .addCredentialOption(signInOption)
             .build()
-        scope.launch {
+        val job = scope.launch {
             try {
                 val cred = credentialManager.getCredential(activity, request).credential
                 if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
@@ -318,17 +336,19 @@ object HisabAuthManager {
                         onAuthError("Google Sign-In returned an empty ID token")
                         return@launch
                     }
-                    val user = exchangeGoogleCredential(googleCred)
-                    if (user != null) {
-                        onAuthSuccess(user)
-                    } else {
-                        onAuthError("Sign-in did not return a user profile")
+                    withContext(NonCancellable) {
+                        val user = exchangeGoogleCredential(googleCred)
+                        if (user != null) {
+                            onAuthSuccess(user)
+                        } else {
+                            onAuthError("Sign-in did not return a user profile")
+                        }
                     }
                 } else {
                     onAuthError("Unexpected credential type returned")
                 }
             } catch (e: GetCredentialCancellationException) {
-                Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
+                Log.w("Auth", "Google Sign-In flow cancelled or dismissed (${e.type}): ${e.message}", e)
                 if (Firebase.auth.currentUser == null) {
                     clearCredentialPhoto()
                 }
@@ -336,15 +356,14 @@ object HisabAuthManager {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e("Auth", "Google Sign-In failed", e)
+                Log.e("Auth", "Google Sign-In failed (${(e as? GetCredentialException)?.type ?: e.javaClass.simpleName})", e)
                 if (Firebase.auth.currentUser == null) {
                     clearCredentialPhoto()
                 }
                 onAuthError(classifySignInError(e))
-            } finally {
-                interactiveSignInInFlight.set(false)
             }
         }
+        job.invokeOnCompletion { interactiveSignInInFlight.set(false) }
     }
 
     /**

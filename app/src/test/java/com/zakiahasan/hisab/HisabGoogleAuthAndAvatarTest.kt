@@ -69,11 +69,30 @@ class HisabGoogleAuthAndAvatarTest {
     // --- Google Sign-In error & cancellation classification ---
 
     @Test
-    fun classifySignInErrorHandlesCancellation() {
+    fun classifySignInErrorHandlesCancellationAndOAuthConfigCodes() {
         val msg = HisabAuthManager.classifySignInError(
             GetCredentialCancellationException("User dismissed"),
         )
         assertTrue(msg.contains("cancelled", ignoreCase = true))
+        assertFalse(msg.contains("SHA-1", ignoreCase = true))
+
+        val canceled16 = HisabAuthManager.classifySignInError(
+            GetCredentialCancellationException("16: Caller canceled"),
+        )
+        assertTrue(canceled16.contains("cancelled", ignoreCase = true))
+        assertFalse(canceled16.contains("SHA-1", ignoreCase = true))
+
+        listOf(
+            "[28444] Developer console is not set up correctly",
+            "12500: A non-recoverable sign in failure occurred",
+            "10: DEVELOPER_ERROR",
+            "Caller not whitelisted to call this API",
+        ).forEach { errText ->
+            val classifiedCancel = HisabAuthManager.classifySignInError(
+                GetCredentialCancellationException(errText),
+            )
+            assertTrue("Expected SHA-1 guidance for '$errText', got: $classifiedCancel", classifiedCancel.contains("SHA-1", ignoreCase = true))
+        }
     }
 
     @Test
@@ -104,10 +123,45 @@ class HisabGoogleAuthAndAvatarTest {
         )
         assertTrue(devErrMsg.contains("SHA-1", ignoreCase = true))
 
+        val err12500 = HisabAuthManager.classifySignInError(
+            GetCredentialUnknownException("12500: Sign-in failed"),
+        )
+        assertTrue(err12500.contains("SHA-1", ignoreCase = true))
+
         val fallbackMsg = HisabAuthManager.classifySignInError(
             IllegalStateException("Unexpected boom"),
         )
         assertEquals("Unexpected boom", fallbackMsg)
+    }
+
+    @Test
+    fun launchGoogleSignInDoesNotWedgeSingleFlightWhenScopeIsCancelled() {
+        val activity = org.robolectric.Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup().get()
+        val credentialManager = androidx.credentials.CredentialManager.create(activity)
+        val cancelledJob = kotlinx.coroutines.Job().apply { cancel() }
+        val cancelledScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main + cancelledJob)
+
+        var errorCount = 0
+        repeat(2) {
+            HisabAuthManager.launchGoogleSignIn(
+                context = activity,
+                credentialManager = credentialManager,
+                scope = cancelledScope,
+                onAuthSuccess = {},
+                onAuthError = { errorCount++ },
+            )
+        }
+        assertEquals(2, errorCount)
+    }
+
+    @Test
+    fun defaultWebClientIdResourceMatchesGoogleServicesOAuthWebClient() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val webClientId = ctx.getString(R.string.default_web_client_id)
+        assertEquals(
+            "125287866364-dela2h0r515m60huc4s7jbf10lctf486.apps.googleusercontent.com",
+            webClientId,
+        )
     }
 
     // --- Session persistence safety for Google photo URL ---
