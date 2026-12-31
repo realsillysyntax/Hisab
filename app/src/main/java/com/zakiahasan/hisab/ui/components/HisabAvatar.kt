@@ -1,5 +1,6 @@
 package com.zakiahasan.hisab.ui.components
 
+import android.util.Log
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -10,7 +11,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -26,6 +29,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
 import coil.request.CachePolicy
 import coil.request.ImageRequest
@@ -45,6 +51,7 @@ fun HisabAvatar(
 ) {
     val extra = LocalHisabExtraColors.current
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val decodedCustom by produceState<ImageBitmap?>(initialValue = null, key1 = customPhotoDataUri) {
         value = if (customPhotoDataUri.isNullOrBlank()) {
             null
@@ -58,7 +65,21 @@ fun HisabAvatar(
         ProfilePictureHelper.normalizeGooglePhotoUrl(googlePhotoUrl)
     }
     var googleLoadFailed by remember(normalizedGoogleUrl) { mutableStateOf(false) }
-    val imageRequest = remember(normalizedGoogleUrl, context) {
+    var retryNonce by remember(normalizedGoogleUrl) { mutableIntStateOf(0) }
+
+    // Retry loading a previously failed avatar when returning to the foreground.
+    DisposableEffect(lifecycleOwner, normalizedGoogleUrl) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && googleLoadFailed && normalizedGoogleUrl != null) {
+                googleLoadFailed = false
+                retryNonce++
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val imageRequest = remember(normalizedGoogleUrl, context, retryNonce) {
         normalizedGoogleUrl?.let { url ->
             ImageRequest.Builder(context)
                 .data(url)
@@ -108,7 +129,13 @@ fun HisabAvatar(
                         model = imageRequest,
                         contentDescription = contentDescription,
                         contentScale = ContentScale.Crop,
-                        onError = { googleLoadFailed = true },
+                        onError = { errState ->
+                            Log.w(
+                                "HisabAvatar",
+                                "Failed to load Google profile photo (${errState.result.throwable.javaClass.simpleName}): ${errState.result.throwable.message}",
+                            )
+                            googleLoadFailed = true
+                        },
                         modifier = Modifier
                             .fillMaxSize()
                             .testTag("avatar_google_image"),

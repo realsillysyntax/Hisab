@@ -62,6 +62,7 @@ data class UserPreferences(
     val displayName: String = "",
     val customAvatarDataUri: String = "",
     val googlePhotoUrl: String = "",
+    val googlePhotoUid: String = "",
     val hisabId: String = "",
     val monitoringEnabled: Boolean = false,
     val notifyBillsEnabled: Boolean = true,
@@ -126,6 +127,7 @@ class PreferencesRepository(private val context: Context) {
         val DISPLAY_NAME = stringPreferencesKey("display_name")
         val CUSTOM_AVATAR_DATA_URI = stringPreferencesKey("custom_avatar_data_uri")
         val GOOGLE_PHOTO_URL = stringPreferencesKey("google_photo_url")
+        val GOOGLE_PHOTO_UID = stringPreferencesKey("google_photo_uid")
         val HISAB_ID = stringPreferencesKey("hisab_id")
         val MONITORING_ENABLED = booleanPreferencesKey("monitoring_enabled")
         val NOTIFY_BILLS = booleanPreferencesKey("notify_bills")
@@ -204,6 +206,7 @@ class PreferencesRepository(private val context: Context) {
             displayName = prefs[Keys.DISPLAY_NAME] ?: "",
             customAvatarDataUri = prefs[Keys.CUSTOM_AVATAR_DATA_URI] ?: "",
             googlePhotoUrl = prefs[Keys.GOOGLE_PHOTO_URL] ?: "",
+            googlePhotoUid = prefs[Keys.GOOGLE_PHOTO_UID] ?: "",
             hisabId = prefs[Keys.HISAB_ID] ?: "",
             monitoringEnabled = prefs[Keys.MONITORING_ENABLED] ?: false,
             notifyBillsEnabled = prefs[Keys.NOTIFY_BILLS] ?: true,
@@ -570,6 +573,13 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setGooglePhotoUrl(url: String) {
         context.hisabPrefsStore.edit { it[Keys.GOOGLE_PHOTO_URL] = url.trim() }
+    }
+
+    suspend fun setGooglePhoto(url: String, uid: String) {
+        context.hisabPrefsStore.edit {
+            it[Keys.GOOGLE_PHOTO_URL] = url.trim()
+            it[Keys.GOOGLE_PHOTO_UID] = uid.trim()
+        }
     }
 
     suspend fun setHisabId(id: String) {

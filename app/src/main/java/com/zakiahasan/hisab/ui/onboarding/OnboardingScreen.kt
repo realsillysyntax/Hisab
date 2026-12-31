@@ -206,7 +206,7 @@ fun OnboardingScreen(
 
     var isSigningIn by remember { mutableStateOf(false) }
     var authError by remember { mutableStateOf<String?>(null) }
-    var googleFinishTriggered by remember { mutableStateOf(false) }
+    var googleFinishTriggered by rememberSaveable { mutableStateOf(false) }
 
     val navigateBack: () -> Unit = {
         currentStep = when (currentStep) {
@@ -505,8 +505,9 @@ fun OnboardingScreen(
                                             isSigningIn = false
                                             authError = err
                                         },
-                                        onAuthCancelled = {
+                                        onAuthCancelled = { msg ->
                                             isSigningIn = false
+                                            authError = msg
                                         },
                                     )
                                 },
@@ -733,19 +734,24 @@ private fun SignInFinishStep(
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         HisabText(
                             text = "$label · ${cur.symbol} ${cur.code}",
                             style = MaterialTheme.typography.labelMedium,
                             color = extra.textPrimary,
                             fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
                         )
                         HisabText(
                             text = pCfg.title(strings),
                             style = MaterialTheme.typography.labelSmall,
                             color = Color(pCfg.accentHex),
                             fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     }
                 }

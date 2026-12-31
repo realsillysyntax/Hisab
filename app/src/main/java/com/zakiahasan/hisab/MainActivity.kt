@@ -231,6 +231,9 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (BuildConfig.DEBUG && intent.hasExtra("FIREBASE_APPCHECK_DEBUG_TOKEN")) {
+            configureAppCheck(this, intent)
+        }
         if (intent.hasExtra(NotificationConstants.EXTRA_ROUTE)) {
             pendingDeepLinkIntent.value = intent
         }
@@ -471,7 +474,9 @@ private fun HisabRoot(
                         onLanguageChange = vm::setLanguage,
                         onCurrencyChange = vm::setCurrency,
                         onThemeChange = vm::setThemeMode,
-                        onGoogleSignedIn = { user -> vm.onAuthStateChanged(user) },
+                        onGoogleSignedIn = { user ->
+                            vm.onAuthStateChanged(user, HisabAuthManager.lastCredentialPhotoUrlFor(user.uid))
+                        },
                         onProfileSelected = { pendingOnboardingProfile = it },
                         onSaveAnswers = vm::saveOnboardingAnswers,
                         onSaveNotificationPref = vm::saveOnboardingNotificationPref,
@@ -659,7 +664,10 @@ private fun HisabRoot(
                                             onSetPin = vm::setPinLock,
                                             onRemovePin = vm::removePinLock,
                                             onSaveAccount = vm::saveAccount,
-                                            onGoogleSignedIn = { u -> vm.onAuthStateChanged(u); vm.triggerCloudSync() },
+                                            onGoogleSignedIn = { u ->
+                                                vm.onAuthStateChanged(u, HisabAuthManager.lastCredentialPhotoUrlFor(u.uid))
+                                                vm.triggerCloudSync()
+                                            },
                                             onSignOutComplete = { vm.onAuthStateChanged(null) },
                                             onSyncNow = vm::triggerCloudSync,
                                             onDeleteAllData = vm::deleteAccountDataAndReset,

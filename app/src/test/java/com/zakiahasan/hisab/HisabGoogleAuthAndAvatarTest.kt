@@ -144,11 +144,21 @@ class HisabGoogleAuthAndAvatarTest {
             ProfilePictureHelper.normalizeGooglePhotoUrl("  https://example.com/avatar.png  "),
         )
 
-        // Invalid / insecure / blank URLs rejected cleanly
+        // Google-hosted HTTP URLs upgrade safely to HTTPS
+        assertEquals(
+            "https://lh3.googleusercontent.com/a/insecure=s256-c",
+            ProfilePictureHelper.normalizeGooglePhotoUrl("http://lh3.googleusercontent.com/a/insecure=s96-c"),
+        )
+        // Extended Google crop suffixes normalize properly
+        assertEquals(
+            "https://lh3.googleusercontent.com/a/ACg8ocIxyz=s256-c",
+            ProfilePictureHelper.normalizeGooglePhotoUrl("https://lh3.googleusercontent.com/a/ACg8ocIxyz=s96-c-mo"),
+        )
+        // Invalid / non-Google insecure / blank URLs rejected cleanly
         assertNull(ProfilePictureHelper.normalizeGooglePhotoUrl(null))
         assertNull(ProfilePictureHelper.normalizeGooglePhotoUrl(""))
         assertNull(ProfilePictureHelper.normalizeGooglePhotoUrl("   "))
-        assertNull(ProfilePictureHelper.normalizeGooglePhotoUrl("http://lh3.googleusercontent.com/a/insecure=s96-c"))
+        assertNull(ProfilePictureHelper.normalizeGooglePhotoUrl("http://example.com/a/insecure.png"))
         assertNull(ProfilePictureHelper.normalizeGooglePhotoUrl("not a url"))
         assertNull(ProfilePictureHelper.normalizeGooglePhotoUrl("content://media/external/images/1"))
     }
