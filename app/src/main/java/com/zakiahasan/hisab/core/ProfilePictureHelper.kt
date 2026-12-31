@@ -151,11 +151,12 @@ object ProfilePictureHelper {
         }
     }
 
-    private val GOOGLE_SIZE_SUFFIX_REGEX = Regex("=s(\\d+)(-c)?$")
+    private val GOOGLE_SIZE_SUFFIX_REGEX = Regex("=s(\\d+)(?:-[a-zA-Z0-9]+)*$")
 
     /**
      * Validates a remote profile photo URL (HTTPS with a valid host) and upgrades
-     * undersized Google avatar thumbnails (e.g. `=s96-c`) to crisp `=s256-c`.
+     * undersized Google avatar thumbnails (e.g. `=s96-c` or `=s96-c-mo`) to crisp `=s256-c`.
+     * Upgrades `http://<host>.googleusercontent.com` to `https://` when returned by legacy providers.
      */
     fun normalizeGooglePhotoUrl(raw: String?): String? {
         val trimmed = raw?.trim().orEmpty()
@@ -163,18 +164,38 @@ object ProfilePictureHelper {
         val uri = runCatching { URI(trimmed) }.getOrNull() ?: return null
         val scheme = uri.scheme ?: return null
         val host = uri.host ?: return null
-        if (!scheme.equals("https", ignoreCase = true) || host.isBlank()) return null
+        if (host.isBlank()) return null
 
         val isGoogleHost = host.endsWith("googleusercontent.com", ignoreCase = true)
-        if (!isGoogleHost) return trimmed
-
-        val match = GOOGLE_SIZE_SUFFIX_REGEX.find(trimmed) ?: return trimmed
-        val px = match.groupValues[1].toIntOrNull() ?: return trimmed
-        return if (px in 1 until MAX_DIMENSION_PX) {
-            trimmed.replaceRange(match.range, "=s${MAX_DIMENSION_PX}-c")
-        } else {
-            trimmed
+        val safeUrl = when {
+            scheme.equals("https", ignoreCase = true) -> trimmed
+            scheme.equals("http", ignoreCase = true) && isGoogleHost ->
+                "https://" + trimmed.substringAfter("://")
+            else -> return null
         }
+
+        if (!isGoogleHost) return safeUrl
+
+        val match = GOOGLE_SIZE_SUFFIX_REGEX.find(safeUrl) ?: return safeUrl
+        val px = match.groupValues[1].toIntOrNull() ?: return safeUrl
+        return if (px in 1 until MAX_DIMENSION_PX) {
+            safeUrl.replaceRange(match.range, "=s${MAX_DIMENSION_PX}-c")
+        } else {
+            safeUrl
+        }
+    }
+
+    /**
+     * Returns true when a DataStore-persisted Google photo URL belongs to [currentUid]
+     * (or has a blank UID from older app versions prior to UID-scoped caching).
+     */
+    fun shouldRetainCachedPhoto(
+        cachedUid: String?,
+        cachedPhotoUrl: String?,
+        currentUid: String?,
+    ): Boolean {
+        if (cachedPhotoUrl.isNullOrBlank() || currentUid.isNullOrBlank()) return false
+        return cachedUid.isNullOrBlank() || cachedUid == currentUid
     }
 
     /**

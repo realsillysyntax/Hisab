@@ -85,6 +85,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -231,6 +232,9 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (BuildConfig.DEBUG && intent.hasExtra("FIREBASE_APPCHECK_DEBUG_TOKEN")) {
+            configureAppCheck(this, intent)
+        }
         if (intent.hasExtra(NotificationConstants.EXTRA_ROUTE)) {
             pendingDeepLinkIntent.value = intent
         }
@@ -252,7 +256,12 @@ private fun HisabRoot(
     var currentTab by remember { mutableStateOf(HisabTab.HOME) }
     var moreSubRoute by remember { mutableStateOf(MoreSubRoute.NONE) }
     var planInitialTab by remember { mutableIntStateOf(0) }
-    var pendingOnboardingProfile by remember { mutableStateOf(state.prefs.experienceProfile) }
+    var pendingOnboardingProfile by rememberSaveable { mutableStateOf(state.prefs.experienceProfile) }
+    LaunchedEffect(state.ready, state.prefs.experienceProfile) {
+        if (state.ready && state.prefs.onboardingCompleted) {
+            pendingOnboardingProfile = state.prefs.experienceProfile
+        }
+    }
 
     var showTxSheet by remember { mutableStateOf(false) }
     var editingTx by remember { mutableStateOf<TransactionEntity?>(null) }
@@ -387,21 +396,24 @@ private fun HisabRoot(
         onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
-    LaunchedEffect(Unit) {
-        if (HisabAuthManager.currentUser == null) {
+    var startupAuthChecked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.ready) {
+        if (!state.ready || startupAuthChecked) return@LaunchedEffect
+        startupAuthChecked = true
+        if (HisabAuthManager.currentUser != null) {
+            HisabAuthManager.refreshSignedInUserProfile(
+                scope = scope,
+                onRefreshed = { refreshedUser, photoUrl ->
+                    vm.onAuthStateChanged(refreshedUser, photoUrl)
+                },
+            )
+        } else if (state.prefs.onboardingCompleted && !state.prefs.guestModeEnabled) {
             HisabAuthManager.attemptAutoSignIn(
                 context = context,
                 credentialManager = credentialManager,
                 onAuthSuccess = { user -> vm.onAuthStateChanged(user) },
                 onUnauthenticated = {},
                 scope = scope,
-            )
-        } else {
-            HisabAuthManager.refreshSignedInUserProfile(
-                scope = scope,
-                onRefreshed = { refreshedUser, photoUrl ->
-                    vm.onAuthStateChanged(refreshedUser, photoUrl)
-                },
             )
         }
     }
@@ -471,7 +483,9 @@ private fun HisabRoot(
                         onLanguageChange = vm::setLanguage,
                         onCurrencyChange = vm::setCurrency,
                         onThemeChange = vm::setThemeMode,
-                        onGoogleSignedIn = { user -> vm.onAuthStateChanged(user) },
+                        onGoogleSignedIn = { user ->
+                            vm.onAuthStateChanged(user, HisabAuthManager.lastCredentialPhotoUrlFor(user.uid))
+                        },
                         onProfileSelected = { pendingOnboardingProfile = it },
                         onSaveAnswers = vm::saveOnboardingAnswers,
                         onSaveNotificationPref = vm::saveOnboardingNotificationPref,
@@ -484,6 +498,7 @@ private fun HisabRoot(
                         },
                         profileInitState = state.profileInitState,
                         onPrepareExperience = vm::prepareOnboardingExperience,
+                        authScope = scope,
                         onFinish = { guest, startAcc ->
                             vm.completeOnboarding(guest, startAcc, pendingOnboardingProfile)
                         },
@@ -659,7 +674,10 @@ private fun HisabRoot(
                                             onSetPin = vm::setPinLock,
                                             onRemovePin = vm::removePinLock,
                                             onSaveAccount = vm::saveAccount,
-                                            onGoogleSignedIn = { u -> vm.onAuthStateChanged(u); vm.triggerCloudSync() },
+                                            onGoogleSignedIn = { u ->
+                                                vm.onAuthStateChanged(u, HisabAuthManager.lastCredentialPhotoUrlFor(u.uid))
+                                                vm.triggerCloudSync()
+                                            },
                                             onSignOutComplete = { vm.onAuthStateChanged(null) },
                                             onSyncNow = vm::triggerCloudSync,
                                             onDeleteAllData = vm::deleteAccountDataAndReset,

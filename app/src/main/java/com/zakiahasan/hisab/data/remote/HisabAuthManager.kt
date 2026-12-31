@@ -3,6 +3,7 @@ package com.zakiahasan.hisab.data.remote
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.net.Uri
 import android.util.Log
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
@@ -26,11 +27,13 @@ import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
+import com.google.firebase.auth.userProfileChangeRequest
 import com.zakiahasan.hisab.R
 import com.zakiahasan.hisab.core.ProfilePictureHelper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
@@ -76,12 +79,48 @@ object HisabAuthManager {
     var lastCredentialPhotoUrl: String? = null
         private set
 
+    @Volatile
+    private var lastCredentialPhotoUid: String? = null
+
+    /**
+     * Returns the in-memory Credential Manager photo URL only when it is either unassociated
+     * (in the brief window before FirebaseUser UID returns) or matches [uid].
+     */
+    fun lastCredentialPhotoUrlFor(uid: String?): String? {
+        val url = lastCredentialPhotoUrl ?: return null
+        val ownerUid = lastCredentialPhotoUid
+        if (ownerUid == null || uid == null || ownerUid == uid) return url
+        return null
+    }
+
+    private fun recordCredentialPhoto(url: String?, uid: String? = null) {
+        lastCredentialPhotoUrl = ProfilePictureHelper.normalizeGooglePhotoUrl(url)
+        lastCredentialPhotoUid = if (lastCredentialPhotoUrl != null) uid else null
+    }
+
+    private fun clearCredentialPhoto() {
+        lastCredentialPhotoUrl = null
+        lastCredentialPhotoUid = null
+    }
+
+    private fun isOAuthConfigMismatchMessage(raw: String): Boolean =
+        raw.contains("28444") ||
+            raw.contains("12500") ||
+            raw.contains("10:") ||
+            raw.contains("DEVELOPER_ERROR", ignoreCase = true) ||
+            raw.contains("configuration", ignoreCase = true) ||
+            raw.contains("not set up", ignoreCase = true) ||
+            raw.contains("whitelisted", ignoreCase = true) ||
+            raw.contains("oauth", ignoreCase = true) ||
+            raw.contains("sha-1", ignoreCase = true) ||
+            raw.contains("sha1", ignoreCase = true)
+
     /**
      * Converts Credential Manager and Firebase Auth exceptions into clear, actionable messages
      * without leaking secrets or internal tokens.
      */
     fun classifySignInError(error: Throwable): String = when (error) {
-        is GetCredentialCancellationException -> "Google Sign-In was cancelled."
+        is GetCredentialCancellationException -> classifyCancellationMessage(error)
         is NoCredentialException ->
             "No Google account found on this device. Add a Google account in Android Settings and try again."
         is GetCredentialProviderConfigurationException ->
@@ -98,16 +137,70 @@ object HisabAuthManager {
             "Sign-in failed (${error.errorCode}). Please try again."
         is GetCredentialException -> {
             val msg = error.message.orEmpty()
-            if (msg.contains("DEVELOPER_ERROR", ignoreCase = true) ||
-                msg.contains("28444") ||
-                msg.contains("10:")
-            ) {
+            if (isOAuthConfigMismatchMessage(msg)) {
                 "Google Sign-In configuration mismatch (DEVELOPER_ERROR). Ensure this build's SHA-1 fingerprint is registered in Firebase Console."
             } else {
                 error.localizedMessage ?: "Google Sign-In failed"
             }
         }
         else -> error.localizedMessage ?: "Google Sign-In failed"
+    }
+
+    fun classifyCancellationMessage(error: GetCredentialCancellationException): String {
+        val raw = error.message.orEmpty()
+        return if (isOAuthConfigMismatchMessage(raw)) {
+            "Google Sign-In was cancelled due to a configuration mismatch. Verify this build's SHA-1 fingerprint in Firebase Console."
+        } else {
+            "Google Sign-In was cancelled. Select a Google account to continue."
+        }
+    }
+
+    private suspend fun exchangeGoogleCredential(
+        googleCred: GoogleIdTokenCredential,
+    ): FirebaseUser? = withContext(NonCancellable) {
+        val token = googleCred.idToken
+        if (token.isBlank()) return@withContext null
+
+        val normalizedPhoto = ProfilePictureHelper.normalizeGooglePhotoUrl(
+            googleCred.profilePictureUri?.toString(),
+        )
+        // Store before signInWithCredential so AuthStateListener can immediately read it.
+        recordCredentialPhoto(normalizedPhoto, uid = null)
+
+        val result = Firebase.auth
+            .signInWithCredential(GoogleAuthProvider.getCredential(token, null))
+            .await()
+        val user = result.user ?: run {
+            clearCredentialPhoto()
+            return@withContext null
+        }
+
+        recordCredentialPhoto(normalizedPhoto, uid = user.uid)
+        syncCredentialProfileIfMissing(
+            user = user,
+            normalizedPhotoUrl = normalizedPhoto,
+            displayNameHint = googleCred.displayName,
+        )
+        user
+    }
+
+    private suspend fun syncCredentialProfileIfMissing(
+        user: FirebaseUser,
+        normalizedPhotoUrl: String?,
+        displayNameHint: String?,
+    ) {
+        val needsPhoto = user.photoUrl == null && !normalizedPhotoUrl.isNullOrBlank()
+        val needsName = user.displayName.isNullOrBlank() && !displayNameHint.isNullOrBlank()
+        if (!needsPhoto && !needsName) return
+        runCatching {
+            val req = userProfileChangeRequest {
+                if (needsPhoto) photoUri = Uri.parse(normalizedPhotoUrl)
+                if (needsName) displayName = displayNameHint
+            }
+            user.updateProfile(req).await()
+        }.onFailure { e ->
+            Log.w("Auth", "Best-effort Firebase profile update skipped: ${e.message}")
+        }
     }
 
     /**
@@ -146,6 +239,11 @@ object HisabAuthManager {
             onUnauthenticated()
             return
         }
+        if (!scope.isActive) {
+            autoSignInInFlight.set(false)
+            onUnauthenticated()
+            return
+        }
         val googleIdOption = GetGoogleIdOption.Builder()
             .setFilterByAuthorizedAccounts(true)
             .setServerClientId(clientId)
@@ -154,29 +252,22 @@ object HisabAuthManager {
         val request = GetCredentialRequest.Builder()
             .addCredentialOption(googleIdOption)
             .build()
-        scope.launch {
+        val job = scope.launch {
             try {
                 val cred = credentialManager.getCredential(activity, request).credential
                 if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                     val googleCred = GoogleIdTokenCredential.createFrom(cred.data)
-                    val token = googleCred.idToken
-                    if (token.isBlank()) {
+                    if (googleCred.idToken.isBlank()) {
                         onUnauthenticated()
                         return@launch
                     }
-                    // Store before signInWithCredential so AuthStateListener immediately reads it.
-                    lastCredentialPhotoUrl = ProfilePictureHelper.normalizeGooglePhotoUrl(
-                        googleCred.profilePictureUri?.toString(),
-                    )
-                    val result = Firebase.auth
-                        .signInWithCredential(GoogleAuthProvider.getCredential(token, null))
-                        .await()
-                    val user = result.user
-                    if (user != null) {
-                        onAuthSuccess(user)
-                    } else {
-                        lastCredentialPhotoUrl = null
-                        onUnauthenticated()
+                    withContext(NonCancellable) {
+                        val user = exchangeGoogleCredential(googleCred)
+                        if (user != null) {
+                            onAuthSuccess(user)
+                        } else {
+                            onUnauthenticated()
+                        }
                     }
                 } else {
                     onUnauthenticated()
@@ -185,18 +276,19 @@ object HisabAuthManager {
                 throw e
             } catch (_: Exception) {
                 if (Firebase.auth.currentUser == null) {
-                    lastCredentialPhotoUrl = null
+                    clearCredentialPhoto()
                 }
                 onUnauthenticated()
-            } finally {
-                autoSignInInFlight.set(false)
             }
         }
+        job.invokeOnCompletion { autoSignInInFlight.set(false) }
     }
 
     /**
      * Interactive Google Sign-In using GetSignInWithGoogleOption in its own single-option request.
      * Protected by a single-flight guard so rapid taps cannot trigger duplicate sign-in sheets.
+     * The Firebase credential exchange runs under [NonCancellable] so root navigation triggered
+     * by AuthStateListener cannot cancel profile sync or onboarding completion mid-flight.
      */
     fun launchGoogleSignIn(
         context: Context,
@@ -204,7 +296,7 @@ object HisabAuthManager {
         scope: CoroutineScope,
         onAuthSuccess: (FirebaseUser) -> Unit,
         onAuthError: (String) -> Unit,
-        onAuthCancelled: () -> Unit = {},
+        onAuthCancelled: (String) -> Unit = {},
     ) {
         if (!interactiveSignInInFlight.compareAndSet(false, true)) {
             return
@@ -226,55 +318,52 @@ object HisabAuthManager {
             onAuthError("Google Sign-In configuration missing: default_web_client_id is empty")
             return
         }
+        if (!scope.isActive) {
+            interactiveSignInInFlight.set(false)
+            onAuthError("Sign-in screen is no longer active. Please try again.")
+            return
+        }
         val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
         val request = GetCredentialRequest.Builder()
             .addCredentialOption(signInOption)
             .build()
-        scope.launch {
+        val job = scope.launch {
             try {
                 val cred = credentialManager.getCredential(activity, request).credential
                 if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                     val googleCred = GoogleIdTokenCredential.createFrom(cred.data)
-                    val token = googleCred.idToken
-                    if (token.isBlank()) {
+                    if (googleCred.idToken.isBlank()) {
                         onAuthError("Google Sign-In returned an empty ID token")
                         return@launch
                     }
-                    // Store before signInWithCredential so AuthStateListener immediately reads it.
-                    lastCredentialPhotoUrl = ProfilePictureHelper.normalizeGooglePhotoUrl(
-                        googleCred.profilePictureUri?.toString(),
-                    )
-                    val result = Firebase.auth
-                        .signInWithCredential(GoogleAuthProvider.getCredential(token, null))
-                        .await()
-                    val user = result.user
-                    if (user != null) {
-                        onAuthSuccess(user)
-                    } else {
-                        lastCredentialPhotoUrl = null
-                        onAuthError("Sign-in did not return a user profile")
+                    withContext(NonCancellable) {
+                        val user = exchangeGoogleCredential(googleCred)
+                        if (user != null) {
+                            onAuthSuccess(user)
+                        } else {
+                            onAuthError("Sign-in did not return a user profile")
+                        }
                     }
                 } else {
                     onAuthError("Unexpected credential type returned")
                 }
             } catch (e: GetCredentialCancellationException) {
-                Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
+                Log.w("Auth", "Google Sign-In flow cancelled or dismissed (${e.type}): ${e.message}", e)
                 if (Firebase.auth.currentUser == null) {
-                    lastCredentialPhotoUrl = null
+                    clearCredentialPhoto()
                 }
-                onAuthCancelled()
+                onAuthCancelled(classifyCancellationMessage(e))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e("Auth", "Google Sign-In failed", e)
+                Log.e("Auth", "Google Sign-In failed (${(e as? GetCredentialException)?.type ?: e.javaClass.simpleName})", e)
                 if (Firebase.auth.currentUser == null) {
-                    lastCredentialPhotoUrl = null
+                    clearCredentialPhoto()
                 }
                 onAuthError(classifySignInError(e))
-            } finally {
-                interactiveSignInInFlight.set(false)
             }
         }
+        job.invokeOnCompletion { interactiveSignInInFlight.set(false) }
     }
 
     /**
@@ -292,7 +381,7 @@ object HisabAuthManager {
                 val refreshed = Firebase.auth.currentUser ?: return@launch
                 val photoUrl = ProfilePictureHelper.extractGooglePhotoUrl(
                     user = refreshed,
-                    credentialPhotoUrl = lastCredentialPhotoUrl,
+                    credentialPhotoUrl = lastCredentialPhotoUrlFor(refreshed.uid),
                 )
                 onRefreshed(refreshed, photoUrl)
             } catch (e: CancellationException) {
@@ -308,7 +397,7 @@ object HisabAuthManager {
      */
     suspend fun signOut(credentialManager: CredentialManager) {
         withContext(NonCancellable) {
-            lastCredentialPhotoUrl = null
+            clearCredentialPhoto()
             try {
                 credentialManager.clearCredentialState(ClearCredentialStateRequest())
             } catch (e: Exception) {

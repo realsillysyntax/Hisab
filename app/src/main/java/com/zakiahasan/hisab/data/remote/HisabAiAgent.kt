@@ -223,9 +223,66 @@ object HisabAiAgent {
     }
 
     fun isAppCheckError(error: Throwable): Boolean {
-        val msg = error.message.orEmpty().lowercase()
-        val causeMsg = error.cause?.message.orEmpty().lowercase()
-        return "app check" in msg || "appcheck" in msg || "app check" in causeMsg || "appcheck" in causeMsg
+        var cur: Throwable? = error
+        var depth = 0
+        while (cur != null && depth < 6) {
+            val cls = cur.javaClass.name.lowercase(Locale.US)
+            val msg = cur.message.orEmpty().lowercase(Locale.US)
+            if ("appcheck" in cls || "app check" in msg || "appcheck" in msg ||
+                "attestation" in msg || ("unauthenticated" in msg && "token" in msg)
+            ) {
+                return true
+            }
+            cur = cur.cause
+            depth++
+        }
+        return false
+    }
+
+    fun classifyAiErrorMessage(
+        error: Throwable,
+        isBn: Boolean,
+        fallback: String,
+    ): String {
+        if (isAppCheckError(error)) {
+            return if (isBn) {
+                "Firebase App Check টোকেন যাচাই করা যায়নি। ডিবাগ বিল্ডে Firebase Console (App Check → Manage debug tokens)-এ এই ডিভাইসের debug secret নিবন্ধন করুন এবং Firebase AI Logic চালু আছে কিনা নিশ্চিত করে আবার চেষ্টা করুন।"
+            } else {
+                "Firebase App Check token is invalid. Ensure Firebase AI Logic is provisioned and this device's debug token is registered in Firebase Console (App Check → Manage debug tokens), then retry."
+            }
+        }
+        val combinedMsg = buildString {
+            var cur: Throwable? = error
+            var depth = 0
+            while (cur != null && depth < 4) {
+                append(cur.message.orEmpty()).append(' ')
+                cur = cur.cause
+                depth++
+            }
+        }.lowercase(Locale.US)
+
+        return when {
+            error is RequestTimeoutException || error is TimeoutCancellationException ||
+                "timeout" in combinedMsg || "deadline exceeded" in combinedMsg -> {
+                if (isBn) "হিসাব AI থেকে উত্তর আসতে বেশি সময় লাগছে। অনুগ্রহ করে আবার চেষ্টা করুন।"
+                else "Hisab AI timed out waiting for a response. Please try again."
+            }
+            error is QuotaExceededException || "quota" in combinedMsg || "resource_exhausted" in combinedMsg ||
+                "429" in combinedMsg || "rate limit" in combinedMsg -> {
+                if (isBn) "এই মুহূর্তে AI ব্যবহারের সীমা পূর্ণ হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।"
+                else "AI request quota is temporarily reached. Please wait a moment and try again."
+            }
+            "unable to resolve host" in combinedMsg || "unknownhost" in combinedMsg ||
+                "failed to connect" in combinedMsg || "network" in combinedMsg -> {
+                if (isBn) "ইন্টারনেট সংযোগে সমস্যা হচ্ছে। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।"
+                else "Network connection unavailable. Please check your internet and try again."
+            }
+            "403" in combinedMsg || "401" in combinedMsg || "permission_denied" in combinedMsg -> {
+                if (isBn) "Firebase AI অ্যাক্সেস অনুমোদিত হয়নি। App Check ও AI Logic সেটআপ পরীক্ষা করুন।"
+                else "Firebase AI access was denied. Verify App Check and AI Logic setup in Firebase Console."
+            }
+            else -> fallback
+        }
     }
 
     private fun isTransientFailure(e: Exception): Boolean {

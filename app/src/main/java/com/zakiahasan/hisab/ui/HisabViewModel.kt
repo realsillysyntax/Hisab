@@ -183,12 +183,16 @@ data class HisabUiState(
             ?: currentUser?.email?.substringBefore("@")
             ?: "Hisab User"
     val effectiveGooglePhotoUrl: String?
-        get() = if (currentUser == null) {
-            null
-        } else {
-            ProfilePictureHelper.extractGooglePhotoUrl(
-                user = currentUser,
-                cachedPhotoUrl = prefs.googlePhotoUrl.takeIf { it.isNotBlank() },
+        get() {
+            val user = currentUser ?: return null
+            val retainCached = ProfilePictureHelper.shouldRetainCachedPhoto(
+                cachedUid = prefs.googlePhotoUid,
+                cachedPhotoUrl = prefs.googlePhotoUrl,
+                currentUid = user.uid,
+            )
+            return ProfilePictureHelper.extractGooglePhotoUrl(
+                user = user,
+                cachedPhotoUrl = if (retainCached) prefs.googlePhotoUrl else null,
             )
         }
 }
@@ -770,25 +774,31 @@ class HisabViewModel(
     // Auth Actions
     fun onAuthStateChanged(
         user: FirebaseUser?,
-        freshGooglePhotoUrl: String? = HisabAuthManager.lastCredentialPhotoUrl,
+        freshGooglePhotoUrl: String? = user?.uid?.let { HisabAuthManager.lastCredentialPhotoUrlFor(it) }
+            ?: HisabAuthManager.lastCredentialPhotoUrl,
     ) {
         metaState.value = metaState.value.copy(user = user)
         if (user != null) {
-            val isSameUser = authSyncTracker.isSameUser(user.uid)
             val isNewSession = authSyncTracker.markSyncedIfNew(user.uid)
-            val cachedUrl = if (isSameUser) uiState.value.prefs.googlePhotoUrl.takeIf { it.isNotBlank() } else null
-            val resolvedPhotoUrl = ProfilePictureHelper.extractGooglePhotoUrl(
-                user = user,
-                credentialPhotoUrl = freshGooglePhotoUrl,
-                cachedPhotoUrl = cachedUrl,
-            )
             viewModelScope.launch {
-                val persistedUrl = uiState.value.prefs.googlePhotoUrl
-                if (resolvedPhotoUrl != null && resolvedPhotoUrl != persistedUrl) {
-                    prefsRepo.setGooglePhotoUrl(resolvedPhotoUrl)
-                } else if (!isSameUser && resolvedPhotoUrl == null && persistedUrl.isNotBlank()) {
+                val persisted = prefsRepo.preferences.first()
+                val retainCached = ProfilePictureHelper.shouldRetainCachedPhoto(
+                    cachedUid = persisted.googlePhotoUid,
+                    cachedPhotoUrl = persisted.googlePhotoUrl,
+                    currentUid = user.uid,
+                )
+                val resolvedPhotoUrl = ProfilePictureHelper.extractGooglePhotoUrl(
+                    user = user,
+                    credentialPhotoUrl = freshGooglePhotoUrl,
+                    cachedPhotoUrl = if (retainCached) persisted.googlePhotoUrl else null,
+                )
+                if (resolvedPhotoUrl != null) {
+                    if (resolvedPhotoUrl != persisted.googlePhotoUrl || persisted.googlePhotoUid != user.uid) {
+                        prefsRepo.setGooglePhoto(resolvedPhotoUrl, user.uid)
+                    }
+                } else if (!retainCached && (persisted.googlePhotoUrl.isNotBlank() || persisted.googlePhotoUid.isNotBlank())) {
                     // Do not retain a previous account's avatar if the new account has no photo.
-                    prefsRepo.setGooglePhotoUrl("")
+                    prefsRepo.setGooglePhoto("", "")
                 }
                 if (isNewSession) {
                     prefsRepo.setGuestMode(false)
@@ -807,7 +817,7 @@ class HisabViewModel(
                 activeSharedView = null,
             )
             viewModelScope.launch {
-                prefsRepo.setGooglePhotoUrl("")
+                prefsRepo.setGooglePhoto("", "")
             }
         }
     }
@@ -1568,10 +1578,16 @@ class HisabViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e("HisabViewModel", "Budget AI analysis failed", e)
+                Log.e("HisabViewModel", "Budget AI analysis failed [${e.javaClass.simpleName}]", e)
+                val isBn = current.prefs.language == AppLanguage.BN
                 metaState.value = metaState.value.copy(
                     budgetAiState = BudgetAiUiState.Error(
-                        e.localizedMessage ?: "Unable to analyze budgets right now."
+                        HisabAiAgent.classifyAiErrorMessage(
+                            error = e,
+                            isBn = isBn,
+                            fallback = e.localizedMessage?.takeIf { it.isNotBlank() }
+                                ?: "Unable to analyze budgets right now.",
+                        )
                     )
                 )
             }
@@ -1636,6 +1652,7 @@ class HisabViewModel(
 
     fun retryAiAgentMessage(messageId: String) {
         val curAi = metaState.value.aiAgentState
+        if (curAi.isProcessing) return
         val errIdx = curAi.messages.indexOfFirst { it.id == messageId && it.role == AiRole.ERROR }
         if (errIdx < 0) return
         val errMsg = curAi.messages[errIdx]
@@ -1717,15 +1734,11 @@ class HisabViewModel(
             } catch (e: Exception) {
                 if (requestId != activeAiRequestId) return@launch
                 Log.e("HisabViewModel", "Hisab AI Agent call failed [${e.javaClass.simpleName}]", e)
-                val errorText = if (HisabAiAgent.isAppCheckError(e)) {
-                    if (isBn) {
-                        "Firebase App Check টোকেন যাচাই করা যায়নি। ডিবাগ বিল্ডে Firebase Console-এ App Check debug token নিবন্ধন করে এবং AI Logic চালু করে আবার চেষ্টা করুন।"
-                    } else {
-                        "Firebase App Check token is invalid. Ensure Firebase AI Logic is provisioned and this debug build's App Check debug token is registered in Firebase Console, then retry."
-                    }
-                } else {
-                    e.localizedMessage?.takeIf { it.isNotBlank() } ?: aiStrings.errorGeneric
-                }
+                val errorText = HisabAiAgent.classifyAiErrorMessage(
+                    error = e,
+                    isBn = isBn,
+                    fallback = e.localizedMessage?.takeIf { it.isNotBlank() } ?: aiStrings.errorGeneric,
+                )
                 val errorMsg = AiChatMessage(
                     id = "ai_e_${UUID.randomUUID().toString().replace("-", "").take(10)}",
                     role = AiRole.ERROR,

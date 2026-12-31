@@ -842,6 +842,7 @@ fun HisabMetricBadge(
                 color = ink,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis,
             )
         }

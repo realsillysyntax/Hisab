@@ -8,6 +8,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -69,7 +71,7 @@ private sealed interface ReportDrilldownTarget {
     data class Category(val slice: ReportCategorySlice, val txs: List<TransactionEntity>) : ReportDrilldownTarget
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MonthlyReportHubSection(
     state: HisabUiState,
@@ -225,9 +227,10 @@ fun MonthlyReportHubSection(
 
             if (selectedReport.window.isPartialInitialMonth || selectedReport.fromPersistedSnapshot) {
                 Spacer(Modifier.height(8.dp))
-                Row(
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (selectedReport.window.isPartialInitialMonth) {
                         HisabMetricBadge(

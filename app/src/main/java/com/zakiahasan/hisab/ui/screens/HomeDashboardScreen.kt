@@ -20,6 +20,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -161,7 +163,7 @@ private enum class HomeOverviewRange {
     MONTH,
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun HomeDashboardScreen(
     state: HisabUiState,
@@ -386,15 +388,16 @@ fun HomeDashboardScreen(
         // 1. Clean Editorial Header with Profile Mode Badge, Sync, Alerts, Privacy & Profile Avatar
         item(key = "home_header") {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
                     ) {
                         HisabText(
                             text = s.appTitle,
@@ -404,7 +407,6 @@ fun HomeDashboardScreen(
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
                         )
                         Surface(
                             shape = RoundedCornerShape(999.dp),
@@ -420,12 +422,11 @@ fun HomeDashboardScreen(
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
                             )
                         }
                     }
                     if (state.isSyncing || state.syncError != null) {
-                        Spacer(Modifier.width(8.dp))
                         HisabSyncStatusChip(
                             isSignedIn = state.currentUser != null,
                             isSyncing = state.isSyncing,
@@ -641,13 +642,13 @@ fun HomeDashboardScreen(
                     }
                 }
 
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
-                        modifier = Modifier.weight(1f, fill = false),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         if (selectedAccount != null) {
@@ -706,7 +707,6 @@ fun HomeDashboardScreen(
                             }
                         }
                     }
-                    Spacer(Modifier.width(8.dp))
                     Box(
                         modifier = Modifier
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
@@ -1704,11 +1704,36 @@ fun HomeDashboardScreen(
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HisabText(
-                        text = periodLabel + if (state.activePeriodWindow.isPartialInitialMonth) " · ${s.partialFirstMonthBadge}" else "",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = extra.textSecondary,
-                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        HisabText(
+                            text = periodLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = extra.textSecondary,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                        if (state.activePeriodWindow.isPartialInitialMonth) {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = extra.primarySoft,
+                                border = BorderStroke(1.dp, extra.primary.copy(alpha = 0.25f)),
+                            ) {
+                                HisabText(
+                                    text = s.partialFirstMonthBadge,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = extra.primary,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
+                    }
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = extra.subtleSurface,

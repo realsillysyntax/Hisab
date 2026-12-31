@@ -96,6 +96,7 @@ import com.zakiahasan.hisab.ui.theme.LocalReducedMotion
 import com.zakiahasan.hisab.ui.theme.ThemeMode
 import com.zakiahasan.hisab.ui.ProfileInitProgressState
 import com.google.firebase.auth.FirebaseUser
+import kotlinx.coroutines.CoroutineScope
 
 enum class OnboardingStep(val order: Int) {
     WELCOME(0),
@@ -138,9 +139,11 @@ fun OnboardingScreen(
     onOsNotificationPermissionChanged: (Boolean) -> Unit = {},
     profileInitState: ProfileInitProgressState? = null,
     onPrepareExperience: (ExperienceProfile, OnboardingAnswers) -> Unit = { _, _ -> },
+    authScope: CoroutineScope? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val effectiveAuthScope = authScope ?: scope
     val credentialManager = remember { CredentialManager.create(context) }
     val extra = LocalHisabExtraColors.current
     val reduced = LocalReducedMotion.current
@@ -170,6 +173,9 @@ fun OnboardingScreen(
         if (!profileManuallyTouched && answers.isComplete) {
             selectedProfile = recommendation.profile
         }
+    }
+    LaunchedEffect(selectedProfile) {
+        onProfileSelected(selectedProfile)
     }
 
     var osNotifGranted by remember {
@@ -205,8 +211,8 @@ fun OnboardingScreen(
     }
 
     var isSigningIn by remember { mutableStateOf(false) }
-    var authError by remember { mutableStateOf<String?>(null) }
-    var googleFinishTriggered by remember { mutableStateOf(false) }
+    var authError by rememberSaveable { mutableStateOf<String?>(null) }
+    var googleFinishTriggered by rememberSaveable { mutableStateOf(false) }
 
     val navigateBack: () -> Unit = {
         currentStep = when (currentStep) {
@@ -492,7 +498,7 @@ fun OnboardingScreen(
                                     HisabAuthManager.launchGoogleSignIn(
                                         context = context,
                                         credentialManager = credentialManager,
-                                        scope = scope,
+                                        scope = effectiveAuthScope,
                                         onAuthSuccess = { user ->
                                             isSigningIn = false
                                             if (googleFinishTriggered) return@launchGoogleSignIn
@@ -505,8 +511,9 @@ fun OnboardingScreen(
                                             isSigningIn = false
                                             authError = err
                                         },
-                                        onAuthCancelled = {
+                                        onAuthCancelled = { msg ->
                                             isSigningIn = false
+                                            authError = msg
                                         },
                                     )
                                 },
@@ -733,19 +740,24 @@ private fun SignInFinishStep(
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         HisabText(
                             text = "$label · ${cur.symbol} ${cur.code}",
                             style = MaterialTheme.typography.labelMedium,
                             color = extra.textPrimary,
                             fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
                         )
                         HisabText(
                             text = pCfg.title(strings),
                             style = MaterialTheme.typography.labelSmall,
                             color = Color(pCfg.accentHex),
                             fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     }
                 }

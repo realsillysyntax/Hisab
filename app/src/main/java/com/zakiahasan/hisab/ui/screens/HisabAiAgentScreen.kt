@@ -433,6 +433,7 @@ fun HisabAiAgentScreen(
                             msg = msg,
                             strings = aiStrings,
                             useBanglaDigits = state.prefs.useBanglaDigits,
+                            retryEnabled = !session.isProcessing,
                             onRetry = { onRetryMessage(msg.id) },
                             onConfirm = { onConfirmAction(msg.id) },
                             onCancel = { onCancelAction(msg.id) },
@@ -628,6 +629,7 @@ private fun AiMessageBubble(
     msg: AiChatMessage,
     strings: com.zakiahasan.hisab.i18n.AiAgentStrings,
     useBanglaDigits: Boolean,
+    retryEnabled: Boolean,
     onRetry: () -> Unit,
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
@@ -761,6 +763,7 @@ private fun AiMessageBubble(
                     if (!msg.retryQuery.isNullOrBlank()) {
                         TextButton(
                             onClick = onRetry,
+                            enabled = retryEnabled,
                             modifier = Modifier
                                 .align(Alignment.End)
                                 .defaultMinSize(minHeight = 48.dp)
@@ -769,14 +772,14 @@ private fun AiMessageBubble(
                             Icon(
                                 imageVector = Icons.Outlined.Refresh,
                                 contentDescription = strings.retryLabel,
-                                tint = extra.primary,
+                                tint = if (retryEnabled) extra.primary else extra.textSecondary,
                                 modifier = Modifier.size(16.dp),
                             )
                             Spacer(Modifier.width(6.dp))
                             HisabText(
                                 text = strings.retryLabel,
                                 style = MaterialTheme.typography.labelLarge,
-                                color = extra.primary,
+                                color = if (retryEnabled) extra.primary else extra.textSecondary,
                             )
                         }
                     }

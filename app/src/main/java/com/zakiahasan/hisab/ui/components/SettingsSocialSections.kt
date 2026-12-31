@@ -347,7 +347,10 @@ fun ProfileAndHisabIdCard(
                         scope = scope,
                         onAuthSuccess = { u -> isSigningIn = false; onGoogleSignedIn(u) },
                         onAuthError = { err -> isSigningIn = false; authError = err },
-                        onAuthCancelled = { isSigningIn = false },
+                        onAuthCancelled = { msg ->
+                            isSigningIn = false
+                            authError = msg
+                        },
                     )
                 },
                 modifier = Modifier.fillMaxWidth(),
