@@ -222,6 +222,10 @@ fun HomeDashboardScreen(
     val selectedAccount = remember(selectedAccountId, accMap) {
         selectedAccountId?.let { accMap[it] }
     }
+    val activeAccounts = remember(state.accounts) { state.accounts.filter { !it.archived } }
+    val overallBudget = remember(state.budgets) {
+        state.budgets.firstOrNull { it.categoryId == null } ?: state.budgets.firstOrNull()
+    }
 
     val scopedTransactions = remember(state.transactions, selectedAccount) {
         val acc = selectedAccount ?: return@remember state.transactions
@@ -264,7 +268,7 @@ fun HomeDashboardScreen(
         GreetingEngine.greetingFor(s, state.clockNowMillis, activeTz)
     }
 
-    val alerts = remember(state.budgets, state.budgetSpentMap, state.bills, cur, bnDigits, masked) {
+    val alerts = remember(state.budgets, state.budgetSpentMap, state.bills, state.clockNowMillis, cur, bnDigits, masked, s) {
         val list = mutableListOf<HomeAlert>()
         state.budgets.forEach { b ->
             val spent = state.budgetSpentMap[b.id] ?: 0L
@@ -289,7 +293,7 @@ fun HomeDashboardScreen(
                 }
             }
         }
-        val now = System.currentTimeMillis()
+        val now = state.clockNowMillis
         val threeDays = 3L * 24 * 60 * 60 * 1000
         state.bills.filter { it.active && it.nextDueMillis <= now + threeDays }.forEach { bill ->
             val overdue = bill.nextDueMillis < now
@@ -380,7 +384,7 @@ fun HomeDashboardScreen(
         verticalArrangement = Arrangement.spacedBy(mode.sectionGap),
     ) {
         // 1. Clean Editorial Header with Profile Mode Badge, Sync, Alerts, Privacy & Profile Avatar
-        item {
+        item(key = "home_header") {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -531,7 +535,7 @@ fun HomeDashboardScreen(
                             HisabAvatar(
                                 displayName = state.effectiveDisplayName,
                                 customPhotoDataUri = state.prefs.customAvatarDataUri.takeIf { it.isNotBlank() },
-                                googlePhotoUrl = state.currentUser?.photoUrl?.toString(),
+                                googlePhotoUrl = state.effectiveGooglePhotoUrl,
                                 size = 34.dp,
                             )
                         }
@@ -555,7 +559,7 @@ fun HomeDashboardScreen(
         }
 
         // 2. Clean Minimal Banking Hero Balance Card
-        item {
+        item(key = "home_hero") {
             val netFlow = heroIncomeMinor - heroExpenseMinor
             val heroIncomeColor = extra.income
             val heroExpenseColor = extra.expense
@@ -927,7 +931,7 @@ fun HomeDashboardScreen(
         }
 
         // 2b. Prominent AI-First Entry Card (Talk / Type to Hisab AI)
-        item {
+        item(key = "home_ai_card") {
             val aiS = remember(state.prefs.language) {
                 com.zakiahasan.hisab.i18n.aiAgentStringsFor(state.prefs.language)
             }
@@ -1038,7 +1042,7 @@ fun HomeDashboardScreen(
         }
 
         // 3. Dynamic Quick Actions driven by active ExperienceProfileConfig
-        item {
+        item(key = "home_quick_actions") {
             HisabStaggeredReveal(index = 1) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
@@ -1204,8 +1208,8 @@ fun HomeDashboardScreen(
         }
 
         // 4. Interactive Accounts Overview Carousel (tap card to filter Home context)
-        if (isWidgetShown(HomeWidgetId.ACCOUNTS_CAROUSEL) && state.accounts.isNotEmpty()) {
-            item {
+        if (isWidgetShown(HomeWidgetId.ACCOUNTS_CAROUSEL) && activeAccounts.isNotEmpty()) {
+            item(key = "home_accounts_carousel") {
                 HisabStaggeredReveal(index = 2) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         HisabSectionHeader(
@@ -1214,7 +1218,7 @@ fun HomeDashboardScreen(
                             onActionClick = onOpenAccounts,
                         )
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            items(state.accounts.filter { !it.archived }, key = { it.id }) { acc ->
+                            items(activeAccounts, key = { it.id }) { acc ->
                                 val bal = state.accountBalances[acc.id] ?: 0L
                                 val isCard = acc.accountType == "CREDIT_CARD"
                                 val isSelected = selectedAccountId == acc.id
@@ -1284,7 +1288,7 @@ fun HomeDashboardScreen(
 
         // 4b. Due & Upcoming (Bills, Debts & Credit Card Due Dates)
         if (isWidgetShown(HomeWidgetId.DUES_AND_UPCOMING)) {
-        item {
+        item(key = "home_dues_section") {
             val dueItems = remember(state.bills, state.debts, state.accounts, state.accountBalances) {
                 HisabDueCalculator.buildDueItems(
                     bills = state.bills,
@@ -1317,9 +1321,8 @@ fun HomeDashboardScreen(
         }
 
         // 5. Spending Snapshot with 7D/30D Toggle, Period Delta & Accessible Data Table
-        val overallBudget = state.budgets.firstOrNull { it.categoryId == null } ?: state.budgets.firstOrNull()
         if (isWidgetShown(HomeWidgetId.SPENDING_CHART) && (totalPeriodMinor > 0L || overallBudget != null)) {
-            item {
+            item(key = "home_spending_chart") {
                 val chartTableRows = remember(seriesPoints, cur, bnDigits, masked, extra.expense) {
                     seriesPoints.map { (lbl, amt) ->
                         HisabChartTableRow(
@@ -1495,7 +1498,7 @@ fun HomeDashboardScreen(
 
         // 6. Explainable Smart Insight Callout
         if (isWidgetShown(HomeWidgetId.SMART_INSIGHT) && state.insights.isNotEmpty()) {
-            item {
+            item(key = "home_smart_insight") {
                 val topInsight = state.insights.first()
                 HisabStaggeredReveal(index = 4) {
                 HisabCard(
@@ -1580,7 +1583,7 @@ fun HomeDashboardScreen(
 
         // 7. Recent Transactions — clean grouped Swiss ledger card
         if (isWidgetShown(HomeWidgetId.RECENT_TRANSACTIONS)) {
-        item {
+        item(key = "home_recent_header") {
             HisabStaggeredReveal(index = 5) {
                 HisabSectionHeader(
                     title = s.recentTransactions,
@@ -1591,7 +1594,7 @@ fun HomeDashboardScreen(
         }
 
         if (scopedTransactions.isEmpty()) {
-            item {
+            item(key = "home_recent_empty") {
                 HisabStaggeredReveal(index = 5) {
                     HisabCard {
                         BrandedEmptyState(
@@ -1605,8 +1608,10 @@ fun HomeDashboardScreen(
                 }
             }
         } else {
-            item {
-                val recent = scopedTransactions.take(profileCfg.recentTxLimit)
+            item(key = "home_recent_list") {
+                val recent = remember(scopedTransactions, profileCfg.recentTxLimit) {
+                    scopedTransactions.take(profileCfg.recentTxLimit)
+                }
                 HisabStaggeredReveal(index = 5) {
                     PremiumCard(
                         contentPadding = 0.dp,
@@ -1983,38 +1988,12 @@ private fun HomeDuesCard(
                     }
                     if (overdueCount > 0) {
                         val reducedDues = LocalReducedMotion.current
-                        val pulseAlpha = if (reducedDues) {
-                            1f
-                        } else {
-                            val inf = rememberInfiniteTransition(label = "dues_overdue_pulse")
-                            val a by inf.animateFloat(
-                                initialValue = 0.45f,
-                                targetValue = 1f,
-                                animationSpec = infiniteRepeatable(
-                                    animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
-                                    repeatMode = RepeatMode.Reverse,
-                                ),
-                                label = "dues_dot_alpha",
-                            )
-                            a
-                        }
                         val ovText = if (bnDigits) MoneyMath.toBanglaDigits("$overdueCount") else "$overdueCount"
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(6.dp)
-                                    .graphicsLayer {
-                                        alpha = pulseAlpha
-                                        val s = 0.85f + 0.28f * pulseAlpha
-                                        scaleX = s
-                                        scaleY = s
-                                    }
-                                    .clip(CircleShape)
-                                    .background(extra.expense),
-                            )
+                            OverduePulseDot(color = extra.expense, reduced = reducedDues)
                             HisabText(
                                 text = "$ovText ${s.overdue}",
                                 style = MaterialTheme.typography.labelSmall,
@@ -2380,3 +2359,35 @@ private fun BreakdownRow(label: String, value: String) {
         MoneyText(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
     }
 }
+
+@Composable
+private fun OverduePulseDot(color: Color, reduced: Boolean) {
+    val pulseState = if (reduced) {
+        null
+    } else {
+        val inf = rememberInfiniteTransition(label = "dues_overdue_pulse")
+        inf.animateFloat(
+            initialValue = 0.45f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "dues_dot_alpha",
+        )
+    }
+    Box(
+        modifier = Modifier
+            .size(6.dp)
+            .graphicsLayer {
+                val p = pulseState?.value ?: 1f
+                alpha = p
+                val s = 0.85f + 0.28f * p
+                scaleX = s
+                scaleY = s
+            }
+            .clip(CircleShape)
+            .background(color),
+    )
+}
+

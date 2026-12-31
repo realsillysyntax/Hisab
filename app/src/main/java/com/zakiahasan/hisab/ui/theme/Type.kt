@@ -76,17 +76,30 @@ fun hisabMixedScriptString(
     banglaFamily: FontFamily = PurnoPranFontFamily,
     latinFamily: FontFamily = PlaytimeFontFamily,
     fallbackFamily: FontFamily = SymbolFallbackFontFamily,
+    ambientFamily: FontFamily? = null,
 ): AnnotatedString {
     if (text.isEmpty()) return AnnotatedString(text)
 
-    var needsSpanning = false
-    for (ch in text) {
-        if (classifyChar(ch) != ScriptRunKind.NEUTRAL) {
-            needsSpanning = true
-            break
+    // Single-pass scan to avoid redundant allocations for pure single-script strings.
+    var hasBengali = false
+    var hasLatin = false
+    var hasSymbol = false
+    for (i in 0 until text.length) {
+        when (classifyChar(text[i])) {
+            ScriptRunKind.BENGALI -> hasBengali = true
+            ScriptRunKind.LATIN -> hasLatin = true
+            ScriptRunKind.SYMBOL_FALLBACK -> hasSymbol = true
+            ScriptRunKind.NEUTRAL -> Unit
         }
+        if ((hasBengali && hasLatin) || hasSymbol) break
     }
-    if (!needsSpanning) return AnnotatedString(text)
+    if (!hasBengali && !hasLatin && !hasSymbol) return AnnotatedString(text)
+    if (!hasSymbol && !hasBengali && hasLatin && ambientFamily == latinFamily) {
+        return AnnotatedString(text)
+    }
+    if (!hasSymbol && hasBengali && !hasLatin && ambientFamily == banglaFamily) {
+        return AnnotatedString(text)
+    }
 
     return buildAnnotatedString {
         append(text)
@@ -104,7 +117,7 @@ fun hisabMixedScriptString(
                 ScriptRunKind.SYMBOL_FALLBACK -> fallbackFamily
                 ScriptRunKind.NEUTRAL -> null
             }
-            if (family != null) {
+            if (family != null && family != ambientFamily) {
                 addStyle(SpanStyle(fontFamily = family), start, i)
             }
         }

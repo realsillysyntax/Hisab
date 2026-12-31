@@ -56,6 +56,7 @@ import com.zakiahasan.hisab.ui.ai.AiPendingActionCard
 import com.zakiahasan.hisab.ui.ai.AiProposedAction
 import com.zakiahasan.hisab.ui.ai.AiRole
 import com.zakiahasan.hisab.ui.ai.AiUndoRecord
+import com.zakiahasan.hisab.data.remote.AuthSyncTracker
 import com.zakiahasan.hisab.data.remote.FirestoreSyncRepository
 import com.zakiahasan.hisab.data.remote.FriendRequestDoc
 import com.zakiahasan.hisab.data.remote.HisabAuthManager
@@ -100,14 +101,18 @@ import com.google.firebase.auth.FirebaseUser
 import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.TimeZone
 import java.util.UUID
@@ -177,6 +182,15 @@ data class HisabUiState(
             ?: currentUser?.displayName?.takeIf { it.isNotBlank() }
             ?: currentUser?.email?.substringBefore("@")
             ?: "Hisab User"
+    val effectiveGooglePhotoUrl: String?
+        get() = if (currentUser == null) {
+            null
+        } else {
+            ProfilePictureHelper.extractGooglePhotoUrl(
+                user = currentUser,
+                cachedPhotoUrl = prefs.googlePhotoUrl.takeIf { it.isNotBlank() },
+            )
+        }
 }
 
 @androidx.compose.runtime.Immutable
@@ -204,8 +218,33 @@ private data class ClockSnapshot(
     }
 }
 
+/**
+ * Subset of [UserPreferences] that actually affects financial projections.
+ * Visual-only toggles (theme, privacy mask, reduced motion, font, hidden widgets)
+ * bypass expensive balance/budget/insight/report recalculations completely.
+ */
+data class ProjectionPrefsKey(
+    val language: AppLanguage,
+    val defaultCurrency: String,
+    val useBanglaDigits: Boolean,
+    val firstTrackingDateMillis: Long,
+    val budgetCycleStartDay: Int,
+    val displayName: String,
+) {
+    companion object {
+        fun from(prefs: UserPreferences) = ProjectionPrefsKey(
+            language = prefs.language,
+            defaultCurrency = prefs.defaultCurrency,
+            useBanglaDigits = prefs.useBanglaDigits,
+            firstTrackingDateMillis = prefs.firstTrackingDateMillis,
+            budgetCycleStartDay = prefs.budgetCycleStartDay,
+            displayName = prefs.displayName,
+        )
+    }
+}
+
 private data class BaseDataBundle(
-    val prefs: UserPreferences,
+    val prefsKey: ProjectionPrefsKey,
     val accounts: List<AccountEntity>,
     val categories: List<CategoryEntity>,
     val transactions: List<TransactionEntity>,
@@ -259,13 +298,17 @@ class HisabViewModel(
     private val metaState = MutableStateFlow(MetaState(user = HisabAuthManager.currentUser))
     private val clockFlow = MutableStateFlow(ClockSnapshot.capture())
 
+    private val projectionPrefsFlow = prefsRepo.preferences
+        .map(ProjectionPrefsKey::from)
+        .distinctUntilChanged()
+
     private val baseFlow = combine(
-        prefsRepo.preferences,
+        projectionPrefsFlow,
         repository.accounts,
         repository.categories,
         repository.transactions,
-    ) { prefs, accounts, cats, txs ->
-        BaseDataBundle(prefs, accounts, cats, txs)
+    ) { prefsKey, accounts, cats, txs ->
+        BaseDataBundle(prefsKey, accounts, cats, txs)
     }
 
     private data class SharedGroupBundle(
@@ -332,6 +375,7 @@ class HisabViewModel(
         val generatedSnapshots: List<MonthlyReportSnapshotEntity>,
     )
 
+    // Share a single projection pipeline across UI state and snapshot persistence so heavy math runs once.
     private val projectionFlow = combine(
         baseFlow,
         planFlow,
@@ -340,6 +384,11 @@ class HisabViewModel(
         buildProjection(base, plan, clock)
     }.distinctUntilChanged()
         .flowOn(Dispatchers.Default)
+        .shareIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            replay = 1,
+        )
 
     private data class NotificationBundle(
         val items: List<NotificationItemEntity> = emptyList(),
@@ -357,13 +406,14 @@ class HisabViewModel(
 
     val uiState: StateFlow<HisabUiState> = combine(
         projectionFlow,
+        prefsRepo.preferences,
         metaState,
         notificationFlow,
-    ) { proj, meta, notif ->
-        val lockRequired = proj.base.prefs.hasPinLock || proj.base.prefs.biometricLockEnabled
+    ) { proj, prefs, meta, notif ->
+        val lockRequired = prefs.hasPinLock || prefs.biometricLockEnabled
         val pinOk = !lockRequired || meta.pinUnlocked
         HisabUiState(
-            prefs = proj.base.prefs,
+            prefs = prefs,
             strings = proj.strings,
             accounts = proj.base.accounts,
             accountBalances = proj.balances,
@@ -434,11 +484,16 @@ class HisabViewModel(
             prefsRepo.ensureOnboardingSchemaMigrated()
         }
         viewModelScope.launch {
-            projectionFlow.collect { proj ->
-                runCatching {
-                    repository.syncMonthlySnapshots(proj.generatedSnapshots)
+            projectionFlow
+                .map { it.generatedSnapshots }
+                .distinctUntilChanged()
+                .collect { snapshots ->
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            repository.syncMonthlySnapshots(snapshots)
+                        }
+                    }
                 }
-            }
         }
         rewardedAdController?.let { controller ->
             viewModelScope.launch {
@@ -470,7 +525,7 @@ class HisabViewModel(
         plan: PlanDataBundle,
         clock: ClockSnapshot,
     ): FinancialProjection {
-        val prefs = base.prefs
+        val prefs = base.prefsKey
         val strings = stringsFor(prefs.language)
         val catsById = base.categories.associateBy { it.id }
         val tz = TimeZone.getTimeZone(clock.timeZoneId)
@@ -710,24 +765,50 @@ class HisabViewModel(
         )
     }
 
+    private val authSyncTracker = AuthSyncTracker()
+
     // Auth Actions
-    fun onAuthStateChanged(user: FirebaseUser?) {
+    fun onAuthStateChanged(
+        user: FirebaseUser?,
+        freshGooglePhotoUrl: String? = HisabAuthManager.lastCredentialPhotoUrl,
+    ) {
         metaState.value = metaState.value.copy(user = user)
         if (user != null) {
+            val isSameUser = authSyncTracker.isSameUser(user.uid)
+            val isNewSession = authSyncTracker.markSyncedIfNew(user.uid)
+            val cachedUrl = if (isSameUser) uiState.value.prefs.googlePhotoUrl.takeIf { it.isNotBlank() } else null
+            val resolvedPhotoUrl = ProfilePictureHelper.extractGooglePhotoUrl(
+                user = user,
+                credentialPhotoUrl = freshGooglePhotoUrl,
+                cachedPhotoUrl = cachedUrl,
+            )
             viewModelScope.launch {
-                prefsRepo.setGuestMode(false)
-                ensureHisabIdClaimed()
-                refreshSocialState()
-                syncFcmTokenIfSignedIn()
-                syncIncomingFriendReminders()
+                val persistedUrl = uiState.value.prefs.googlePhotoUrl
+                if (resolvedPhotoUrl != null && resolvedPhotoUrl != persistedUrl) {
+                    prefsRepo.setGooglePhotoUrl(resolvedPhotoUrl)
+                } else if (!isSameUser && resolvedPhotoUrl == null && persistedUrl.isNotBlank()) {
+                    // Do not retain a previous account's avatar if the new account has no photo.
+                    prefsRepo.setGooglePhotoUrl("")
+                }
+                if (isNewSession) {
+                    prefsRepo.setGuestMode(false)
+                    ensureHisabIdClaimed()
+                    refreshSocialState()
+                    syncFcmTokenIfSignedIn()
+                    syncIncomingFriendReminders()
+                }
             }
         } else {
+            authSyncTracker.clear()
             metaState.value = metaState.value.copy(
                 socialState = SocialUiSnapshot(),
                 lookedUpPeer = null,
                 lookupNotFound = false,
                 activeSharedView = null,
             )
+            viewModelScope.launch {
+                prefsRepo.setGooglePhotoUrl("")
+            }
         }
     }
 
@@ -1398,10 +1479,13 @@ class HisabViewModel(
         }
     }
 
+    private var cloudSyncJob: Job? = null
+
     fun triggerCloudSync() {
+        if (cloudSyncJob?.isActive == true) return
         val state = uiState.value
         val user = metaState.value.user ?: return
-        viewModelScope.launch {
+        cloudSyncJob = viewModelScope.launch {
             metaState.value = metaState.value.copy(isSyncing = true, syncError = null)
             cloudSync.fetchAppearancePreferences().getOrNull()?.let { remote ->
                 prefsRepo.mergeCloudAppearance(

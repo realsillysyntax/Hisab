@@ -265,11 +265,11 @@ fun HisabBudgetProgressBar(
         label = "budget_bg",
     )
 
-    val barSheen = if (reduced || clamped <= 0.06f) {
-        -1f
+    val barSheenState = if (reduced || clamped <= 0.06f) {
+        null
     } else {
         val inf = rememberInfiniteTransition(label = "budget_bar_sheen")
-        val p by inf.animateFloat(
+        inf.animateFloat(
             initialValue = -0.35f,
             targetValue = 1.35f,
             animationSpec = infiniteRepeatable(
@@ -278,7 +278,6 @@ fun HisabBudgetProgressBar(
             ),
             label = "budget_sheen_pos",
         )
-        p
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -290,6 +289,7 @@ fun HisabBudgetProgressBar(
                 .clip(RoundedCornerShape(4.dp))
                 .drawWithContent {
                     drawContent()
+                    val barSheen = barSheenState?.value ?: -1f
                     if (!reduced && animated > 0.06f && barSheen in -0.1f..animated) {
                         val filledWidth = size.width * animated
                         val cx = size.width * barSheen
@@ -354,8 +354,8 @@ fun TransactionRowCard(
     trailingAccessory: (@Composable () -> Unit)? = null,
 ) {
     val extra = LocalHisabExtraColors.current
-    val isIncome = tx.txType in listOf("INCOME", "REFUND", "DEBT_RECEIVED")
-    val isTransfer = tx.txType in listOf("TRANSFER", "CREDIT_CARD_PAYMENT")
+    val isIncome = tx.txType == "INCOME" || tx.txType == "REFUND" || tx.txType == "DEBT_RECEIVED"
+    val isTransfer = tx.txType == "TRANSFER" || tx.txType == "CREDIT_CARD_PAYMENT"
     val amountColor = when {
         isTransfer -> extra.transfer
         isIncome -> extra.income
@@ -366,15 +366,15 @@ fun TransactionRowCard(
         isIncome -> "+"
         else -> "−"
     }
+    val catLabel = if (isBangla) category?.nameBn ?: tx.txType else category?.nameEn ?: tx.txType
     val title = tx.description.ifBlank {
         if (isTransfer && toAccountName != null) "$accountName → $toAccountName"
-        else if (isBangla) category?.nameBn ?: tx.txType else category?.nameEn ?: tx.txType
+        else catLabel
     }
-    val timeFmt = remember { SimpleDateFormat("hh:mm a", Locale.getDefault()) }
-    val timeStr = timeFmt.format(Date(tx.txTimestampMillis)).let {
-        if (useBanglaDigits) MoneyMath.toBanglaDigits(it) else it
+    val timeStr = remember(tx.txTimestampMillis, useBanglaDigits) {
+        val formatted = ROW_TIME_FORMATTER.get()?.format(Date(tx.txTimestampMillis)).orEmpty()
+        if (useBanglaDigits) MoneyMath.toBanglaDigits(formatted) else formatted
     }
-    val catLabel = if (isBangla) category?.nameBn ?: tx.txType else category?.nameEn ?: tx.txType
 
     val (interaction, scale) = rememberPressScale(targetScale = HisabMotion.PRESS_SCALE_CARD)
 
@@ -493,3 +493,8 @@ fun accountIconFor(type: String): ImageVector = when (type) {
     "CREDIT_CARD" -> Icons.Outlined.CreditCard
     else -> Icons.Outlined.AccountBalanceWallet
 }
+
+private val ROW_TIME_FORMATTER = object : ThreadLocal<SimpleDateFormat>() {
+    override fun initialValue(): SimpleDateFormat = SimpleDateFormat("hh:mm a", Locale.getDefault())
+}
+

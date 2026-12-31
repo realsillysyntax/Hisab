@@ -236,23 +236,32 @@ class HisabRepository(
         cloudSync.syncProfile(prefs, displayName)
         dao.getAllAccountsOnce().forEach { cloudSync.pushAccount(it) }
         val localTxs = dao.getAllTransactionsOnce()
-        var syncedCount = 0
-        for (tx in localTxs) {
+        val pendingTxs = selectPendingTransactionsForSync(localTxs)
+        val syncedBatch = ArrayList<TransactionEntity>(pendingTxs.size)
+        for (tx in pendingTxs) {
             val res = cloudSync.pushTransaction(tx)
             if (res.isSuccess) {
-                dao.upsertTransaction(tx.copy(syncState = "SYNCED"))
-                syncedCount++
+                syncedBatch.add(tx.copy(syncState = "SYNCED"))
             }
+        }
+        // Single batch write triggers one Room Flow emission instead of one per transaction.
+        if (syncedBatch.isNotEmpty()) {
+            dao.upsertTransactions(syncedBatch)
         }
         dao.getAllBudgetsOnce().forEach { cloudSync.pushBudget(it) }
         dao.getAllJournalOnce().forEach { cloudSync.pushJournal(it) }
         // Pull any cloud-only transactions
         cloudSync.fetchTransactions().getOrNull()?.let { remoteTxs ->
-            val localIds = localTxs.map { it.id }.toSet()
+            val localIds = localTxs.mapTo(HashSet(localTxs.size * 2)) { it.id }
             val missing = remoteTxs.filter { it.id !in localIds }
             if (missing.isNotEmpty()) dao.upsertTransactions(missing)
         }
-        return Result.success(syncedCount)
+        return Result.success(syncedBatch.size)
+    }
+
+    internal companion object {
+        fun selectPendingTransactionsForSync(localTxs: List<TransactionEntity>): List<TransactionEntity> =
+            localTxs.filter { it.syncState != "SYNCED" }
     }
 
     suspend fun importCsvRows(rows: List<CsvParsedRow>, targetAccountId: String, reportingCurrency: String): Int {

@@ -140,12 +140,14 @@ fun HisabText(
     softWrap: Boolean = true,
 ) {
     val fontPair = LocalHisabFontPair.current
-    val annotated = remember(text, fontPair) {
+    val ambientFamily = style.fontFamily
+    val annotated = remember(text, fontPair, ambientFamily) {
         hisabMixedScriptString(
             text = text,
             banglaFamily = fontPair.banglaFamily,
             latinFamily = fontPair.latinFamily,
             fallbackFamily = fontPair.fallbackFamily,
+            ambientFamily = ambientFamily,
         )
     }
     Text(
@@ -235,34 +237,25 @@ fun HisabHeroGlassCard(
     val glowPrimary = mode.primaryAccent.copy(alpha = if (mode.showBubblyCornerOrbs) 0.34f else 0.24f)
     val glowAccent = mode.secondaryAccent.copy(alpha = if (mode.showBubblyCornerOrbs) 0.24f else 0.16f)
     val heroInf = if (reduced) null else rememberInfiniteTransition(label = "hero_ambient_glow")
-    val glowPhase = if (heroInf == null) {
-        0.5f
-    } else {
-        val phase by heroInf.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = (5200 * mode.motionDurationMultiplier).toInt(), easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "hero_glow_phase",
-        )
-        phase
-    }
-    val sheenProgress = if (heroInf == null) {
-        -1f
-    } else {
-        val s by heroInf.animateFloat(
-            initialValue = -0.6f,
-            targetValue = 1.9f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = (6200 * mode.motionDurationMultiplier).toInt(), easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "hero_glass_sheen",
-        )
-        s
-    }
+    // Read animated values only inside drawBehind to avoid recomposing card content every frame.
+    val glowPhaseState = heroInf?.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = (5200 * mode.motionDurationMultiplier).toInt(), easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "hero_glow_phase",
+    )
+    val sheenProgressState = heroInf?.animateFloat(
+        initialValue = -0.6f,
+        targetValue = 1.9f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = (6200 * mode.motionDurationMultiplier).toInt(), easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "hero_glass_sheen",
+    )
     val (interaction, scale) = rememberPressScale(
         enabled = onClick != null,
         targetScale = mode.pressScaleCard,
@@ -298,6 +291,8 @@ fun HisabHeroGlassCard(
                         size = androidx.compose.ui.geometry.Size(size.width, 2.5.dp.toPx()),
                     )
                 }
+                val glowPhase = glowPhaseState?.value ?: 0.5f
+                val sheenProgress = sheenProgressState?.value ?: -1f
                 val primaryCenter = Offset(
                     x = size.width * (0.82f + 0.08f * glowPhase),
                     y = size.height * (0.10f + 0.10f * glowPhase),
@@ -1113,24 +1108,26 @@ fun HisabShimmerBar(
     val extra = LocalHisabExtraColors.current
     val mode = LocalHisabModeDesignSystem.current
     val reduced = LocalReducedMotion.current
-    val alpha = if (reduced) {
-        0.35f
+    val alphaState = if (reduced) {
+        null
     } else {
         val transition = rememberInfiniteTransition(label = "shimmer")
-        val anim by transition.animateFloat(
+        transition.animateFloat(
             initialValue = 0.22f,
             targetValue = 0.52f,
             animationSpec = infiniteRepeatable(tween(mode.shimmerDurationMs, easing = LinearEasing), RepeatMode.Reverse),
             label = "shimmer_alpha",
         )
-        anim
     }
+    val baseColor = extra.elevated
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
             .clip(RoundedCornerShape((mode.controlRadius / 2).coerceAtLeast(4.dp)))
-            .background(extra.elevated.copy(alpha = alpha)),
+            .drawBehind {
+                drawRect(color = baseColor.copy(alpha = alphaState?.value ?: 0.35f))
+            },
     )
 }
 

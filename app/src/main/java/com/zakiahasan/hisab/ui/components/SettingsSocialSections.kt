@@ -156,7 +156,7 @@ fun ProfileAndHisabIdCard(
             HisabAvatar(
                 displayName = state.effectiveDisplayName,
                 customPhotoDataUri = state.prefs.customAvatarDataUri.takeIf { it.isNotBlank() },
-                googlePhotoUrl = state.currentUser?.photoUrl?.toString(),
+                googlePhotoUrl = state.effectiveGooglePhotoUrl,
                 size = 64.dp,
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -319,6 +319,8 @@ fun ProfileAndHisabIdCard(
                 HisabSecondaryButton(
                     text = s.signOut,
                     onClick = {
+                        isSigningIn = false
+                        authError = null
                         scope.launch {
                             HisabAuthManager.signOut(credentialManager)
                             onSignOutComplete()
@@ -336,6 +338,7 @@ fun ProfileAndHisabIdCard(
                 text = s.continueWithGoogle,
                 loading = isSigningIn,
                 onClick = {
+                    if (isSigningIn) return@HisabPrimaryButton
                     isSigningIn = true
                     authError = null
                     HisabAuthManager.launchGoogleSignIn(
