@@ -25,3 +25,9 @@ SHA256SUMS.txt
 .android-preview/
 *-debug.log
 
+
+# Additional environment and build-output protection
+.env.*
+!.env.example
+.build-outputs/
+debug.keystore.base64
