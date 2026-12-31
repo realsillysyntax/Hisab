@@ -379,44 +379,74 @@ fun HomeDashboardScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(mode.sectionGap),
     ) {
-        // 1. Clean Editorial Header with Sync, Alerts, Privacy & Profile Avatar
+        // 1. Clean Editorial Header with Profile Mode Badge, Sync, Alerts, Privacy & Profile Avatar
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         HisabText(
                             text = s.appTitle,
                             style = MaterialTheme.typography.titleMedium,
                             color = extra.textSecondary,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
+                            softWrap = false,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
-                        Spacer(Modifier.height(2.dp))
-                        HisabText(
-                            text = greeting,
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = extra.textPrimary,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (state.isSyncing || state.syncError != null) {
-                            HisabSyncStatusChip(
-                                isSignedIn = state.currentUser != null,
-                                isSyncing = state.isSyncing,
-                                hasSyncError = state.syncError != null,
-                                strings = s,
-                                onClick = if (state.syncError != null) onRetrySync else onOpenSettings,
-                                modifier = Modifier.testTag("home_sync_status_chip"),
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = extra.primarySoft,
+                            border = BorderStroke(1.dp, extra.primary.copy(alpha = 0.24f)),
+                            modifier = Modifier.testTag("home_header_profile_badge"),
+                        ) {
+                            HisabText(
+                                text = profileCfg.title(s),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = extra.primary,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                             )
                         }
+                    }
+                    if (state.isSyncing || state.syncError != null) {
+                        Spacer(Modifier.width(8.dp))
+                        HisabSyncStatusChip(
+                            isSignedIn = state.currentUser != null,
+                            isSyncing = state.isSyncing,
+                            hasSyncError = state.syncError != null,
+                            strings = s,
+                            onClick = if (state.syncError != null) onRetrySync else onOpenSettings,
+                            modifier = Modifier.testTag("home_sync_status_chip"),
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    HisabText(
+                        text = greeting,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = extra.textPrimary,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Box {
                             androidx.compose.material3.IconButton(
                                 onClick = {
@@ -548,42 +578,74 @@ fun HomeDashboardScreen(
                     .velocityTilt()
                     .testTag("home_hero_card"),
             ) {
+                val todayDateLabel = remember(state.clockNowMillis, isBn, state.timeZoneId) {
+                    FinancialPeriodEngine.formatShortDate(state.clockNowMillis, isBn, activeTz)
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    HisabText(
+                        text = selectedAccount?.name ?: profileCfg.heroBalanceTitle(s),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = extra.textSecondary,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Box {
+                        HisabIconActionButton(
+                            icon = Icons.Outlined.MoreVert,
+                            contentDescription = s.moreOptions,
+                            onClick = { heroMenuOpen = true },
+                            tint = extra.textSecondary,
+                            modifier = Modifier.testTag("home_hero_menu_button"),
+                        )
+                        HisabOriginMenu(
+                            expanded = heroMenuOpen,
+                            onDismissRequest = { heroMenuOpen = false },
+                            items = listOf(
+                                HisabOriginMenuItem(
+                                    label = s.viewSafeToSpend,
+                                    icon = Icons.Outlined.Info,
+                                    testTag = "hero_menu_safe_spend",
+                                    onClick = { showSafeDialog = true },
+                                ),
+                                HisabOriginMenuItem(
+                                    label = s.accountsTitle,
+                                    icon = Icons.Outlined.AccountBalanceWallet,
+                                    testTag = "hero_menu_accounts",
+                                    onClick = onOpenAccounts,
+                                ),
+                                HisabOriginMenuItem(
+                                    label = s.privacyMode,
+                                    icon = if (masked) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                                    testTag = "hero_menu_privacy",
+                                    onClick = onTogglePrivacy,
+                                ),
+                                HisabOriginMenuItem(
+                                    label = s.navLedger,
+                                    icon = Icons.AutoMirrored.Outlined.ReceiptLong,
+                                    testTag = "hero_menu_ledger",
+                                    onClick = onOpenLedger,
+                                ),
+                            ),
+                        )
+                    }
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            HisabText(
-                                text = selectedAccount?.name ?: profileCfg.heroBalanceTitle(s),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = extra.textSecondary,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (selectedAccount == null) {
-                                Surface(
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = extra.primarySoft,
-                                    border = BorderStroke(1.dp, extra.primary.copy(alpha = 0.22f)),
-                                    modifier = Modifier.testTag("home_hero_profile_badge"),
-                                ) {
-                                    HisabText(
-                                        text = profileCfg.title(s),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = extra.primary,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                    )
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(2.dp))
+                    Box(
+                        modifier = Modifier.weight(1f, fill = false),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
                         if (selectedAccount != null) {
                             Box(
                                 modifier = Modifier
@@ -594,55 +656,73 @@ fun HomeDashboardScreen(
                                 contentAlignment = Alignment.CenterStart,
                             ) {
                                 Surface(
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = RoundedCornerShape(999.dp),
                                     color = extra.subtleSurface,
                                     border = BorderStroke(1.dp, extra.border),
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         HisabText(
                                             text = s.allAccountsLabel,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = extra.textPrimary,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                         Spacer(Modifier.width(4.dp))
-                                        Icon(Icons.Outlined.Close, contentDescription = s.reset, tint = extra.textSecondary, modifier = Modifier.size(12.dp))
+                                        Icon(
+                                            Icons.Outlined.Close,
+                                            contentDescription = s.reset,
+                                            tint = extra.textSecondary,
+                                            modifier = Modifier.size(12.dp),
+                                        )
                                     }
                                 }
                             }
-                        } else if (state.activePeriodWindow.isPartialInitialMonth) {
-                            Spacer(Modifier.height(4.dp))
+                        } else {
                             Surface(
-                                shape = RoundedCornerShape(6.dp),
+                                shape = RoundedCornerShape(999.dp),
                                 color = extra.subtleSurface,
                                 border = BorderStroke(1.dp, extra.border),
-                                modifier = Modifier.testTag("home_partial_month_badge"),
+                                modifier = Modifier.testTag("home_today_date_badge"),
                             ) {
                                 HisabText(
-                                    text = s.partialFirstMonthBadge,
+                                    text = todayDateLabel,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = extra.textSecondary,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                 )
                             }
                         }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .scale(safeScale)
+                            .clickable(
+                                interactionSource = safeInteraction,
+                                indication = androidx.compose.foundation.LocalIndication.current,
+                                onClick = { showSafeDialog = true },
+                            )
+                            .testTag("safe_to_spend_pill"),
+                        contentAlignment = Alignment.CenterEnd,
+                    ) {
                         Surface(
-                            onClick = { showSafeDialog = true },
-                            interactionSource = safeInteraction,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(999.dp),
                             color = extra.subtleSurface,
                             border = BorderStroke(1.dp, extra.border),
-                            modifier = Modifier
-                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                .scale(safeScale)
-                                .testTag("safe_to_spend_pill"),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 MoneyText(
@@ -659,45 +739,6 @@ fun HomeDashboardScreen(
                                     modifier = Modifier.size(15.dp),
                                 )
                             }
-                        }
-                        Box {
-                            HisabIconActionButton(
-                                icon = Icons.Outlined.MoreVert,
-                                contentDescription = s.moreOptions,
-                                onClick = { heroMenuOpen = true },
-                                tint = extra.textSecondary,
-                                modifier = Modifier.testTag("home_hero_menu_button"),
-                            )
-                            HisabOriginMenu(
-                                expanded = heroMenuOpen,
-                                onDismissRequest = { heroMenuOpen = false },
-                                items = listOf(
-                                    HisabOriginMenuItem(
-                                        label = s.viewSafeToSpend,
-                                        icon = Icons.Outlined.Info,
-                                        testTag = "hero_menu_safe_spend",
-                                        onClick = { showSafeDialog = true },
-                                    ),
-                                    HisabOriginMenuItem(
-                                        label = s.accountsTitle,
-                                        icon = Icons.Outlined.AccountBalanceWallet,
-                                        testTag = "hero_menu_accounts",
-                                        onClick = onOpenAccounts,
-                                    ),
-                                    HisabOriginMenuItem(
-                                        label = s.privacyMode,
-                                        icon = if (masked) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
-                                        testTag = "hero_menu_privacy",
-                                        onClick = onTogglePrivacy,
-                                    ),
-                                    HisabOriginMenuItem(
-                                        label = s.navLedger,
-                                        icon = Icons.AutoMirrored.Outlined.ReceiptLong,
-                                        testTag = "hero_menu_ledger",
-                                        onClick = onOpenLedger,
-                                    ),
-                                ),
-                            )
                         }
                     }
                 }

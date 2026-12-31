@@ -368,6 +368,16 @@ object FinancialPeriodEngine {
         return SimpleDateFormat("MMMM yyyy", locale).format(Date(cal.timeInMillis))
     }
 
+    fun formatShortDate(
+        millis: Long,
+        isBangla: Boolean,
+        timeZone: TimeZone = TimeZone.getDefault(),
+    ): String {
+        val locale = if (isBangla) Locale.forLanguageTag("bn-BD") else Locale.US
+        val formatted = SimpleDateFormat("d MMM", locale).apply { this.timeZone = timeZone }.format(Date(millis))
+        return if (isBangla) MoneyMath.toBanglaDigits(formatted) else formatted
+    }
+
     fun formatShortDateRange(
         startMillis: Long,
         endExclusiveMillis: Long,

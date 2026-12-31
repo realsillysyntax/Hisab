@@ -17,6 +17,7 @@ local.properties
 .env
 app/google-services.json
 debug.keystore
+debug.keystore.base64
 *.jks
 *.keystore
 *.apk

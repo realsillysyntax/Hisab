@@ -1519,43 +1519,93 @@ class HisabViewModel(
         timeZone = TimeZone.getTimeZone(current.timeZoneId),
     )
 
+    private var activeAiRequestId: Long = 0L
+
     fun sendAiAgentMessage(rawText: String, fromVoice: Boolean = false) {
         val clean = rawText.trim()
         if (clean.isEmpty()) return
-        val current = uiState.value
-        val aiStrings = aiAgentStringsFor(current.prefs.language)
+        val priorState = metaState.value.aiAgentState
+        // Guard against duplicate taps or overlapping identical submissions while in flight.
+        if (priorState.isProcessing) {
+            val lastUser = priorState.messages.lastOrNull { it.role == AiRole.USER }
+            if (lastUser != null && lastUser.text.equals(clean, ignoreCase = false)) {
+                return
+            }
+        }
         val userMsg = AiChatMessage(
             id = "ai_u_${UUID.randomUUID().toString().replace("-", "").take(10)}",
             role = AiRole.USER,
             text = clean,
             fromVoice = fromVoice,
         )
-        val priorHistory = metaState.value.aiAgentState.messages
-        val updatedMessages = priorHistory + userMsg
+        val priorHistory = priorState.messages
         metaState.value = metaState.value.copy(
-            aiAgentState = metaState.value.aiAgentState.copy(
+            aiAgentState = priorState.copy(
+                messages = priorHistory + userMsg,
+                isProcessing = true,
+                streamingChars = 0,
+                lastError = null,
+            )
+        )
+        launchAiAgentRequest(clean = clean, priorHistory = priorHistory)
+    }
+
+    fun retryAiAgentMessage(messageId: String) {
+        val curAi = metaState.value.aiAgentState
+        val errIdx = curAi.messages.indexOfFirst { it.id == messageId && it.role == AiRole.ERROR }
+        if (errIdx < 0) return
+        val errMsg = curAi.messages[errIdx]
+        val query = errMsg.retryQuery?.trim().orEmpty()
+        if (query.isEmpty()) return
+        // Remove the error card WITHOUT duplicating the already-visible user message bubble.
+        val withoutError = curAi.messages.filterNot { it.id == messageId }
+        val matchingUserIdx = withoutError.indexOfLast { it.role == AiRole.USER && it.text == query }
+        val priorHistory = if (matchingUserIdx >= 0) withoutError.take(matchingUserIdx) else withoutError
+        val updatedMessages = if (matchingUserIdx >= 0) {
+            withoutError
+        } else {
+            // Only re-add if the user bubble was somehow missing (e.g., cleared/trimmed).
+            withoutError + AiChatMessage(
+                id = "ai_u_${UUID.randomUUID().toString().replace("-", "").take(10)}",
+                role = AiRole.USER,
+                text = query,
+                fromVoice = errMsg.fromVoice,
+            )
+        }
+        metaState.value = metaState.value.copy(
+            aiAgentState = curAi.copy(
                 messages = updatedMessages,
                 isProcessing = true,
                 streamingChars = 0,
                 lastError = null,
             )
         )
+        launchAiAgentRequest(clean = query, priorHistory = priorHistory)
+    }
 
+    private fun launchAiAgentRequest(clean: String, priorHistory: List<AiChatMessage>) {
+        val requestId = ++activeAiRequestId
         aiAgentJob?.cancel()
         aiAgentJob = viewModelScope.launch {
+            val current = uiState.value
+            val aiStrings = aiAgentStringsFor(current.prefs.language)
+            val isBn = current.prefs.language == AppLanguage.BN
             try {
-                val snapshot = buildAiSnapshot(uiState.value)
+                val snapshot = buildAiSnapshot(current)
                 val parsed = HisabAiAgent.sendMessage(
                     userMessage = clean,
                     history = priorHistory,
                     snapshot = snapshot,
                     onStreamProgress = { chars ->
-                        val curAi = metaState.value.aiAgentState
-                        metaState.value = metaState.value.copy(
-                            aiAgentState = curAi.copy(streamingChars = chars)
-                        )
+                        if (requestId == activeAiRequestId) {
+                            val curAi = metaState.value.aiAgentState
+                            metaState.value = metaState.value.copy(
+                                aiAgentState = curAi.copy(streamingChars = chars)
+                            )
+                        }
                     },
                 )
+                if (requestId != activeAiRequestId) return@launch
                 val assistantMsg = AiChatMessage(
                     id = "ai_a_${UUID.randomUUID().toString().replace("-", "").take(10)}",
                     role = AiRole.ASSISTANT,
@@ -1581,8 +1631,17 @@ class HisabViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e("HisabViewModel", "Hisab AI Agent call failed", e)
-                val errorText = e.localizedMessage?.takeIf { it.isNotBlank() } ?: aiStrings.errorGeneric
+                if (requestId != activeAiRequestId) return@launch
+                Log.e("HisabViewModel", "Hisab AI Agent call failed [${e.javaClass.simpleName}]", e)
+                val errorText = if (HisabAiAgent.isAppCheckError(e)) {
+                    if (isBn) {
+                        "Firebase App Check টোকেন যাচাই করা যায়নি। ডিবাগ বিল্ডে Firebase Console-এ App Check debug token নিবন্ধন করে এবং AI Logic চালু করে আবার চেষ্টা করুন।"
+                    } else {
+                        "Firebase App Check token is invalid. Ensure Firebase AI Logic is provisioned and this debug build's App Check debug token is registered in Firebase Console, then retry."
+                    }
+                } else {
+                    e.localizedMessage?.takeIf { it.isNotBlank() } ?: aiStrings.errorGeneric
+                }
                 val errorMsg = AiChatMessage(
                     id = "ai_e_${UUID.randomUUID().toString().replace("-", "").take(10)}",
                     role = AiRole.ERROR,
@@ -1600,16 +1659,6 @@ class HisabViewModel(
                 )
             }
         }
-    }
-
-    fun retryAiAgentMessage(messageId: String) {
-        val curAi = metaState.value.aiAgentState
-        val errMsg = curAi.messages.firstOrNull { it.id == messageId && it.role == AiRole.ERROR } ?: return
-        val query = errMsg.retryQuery ?: return
-        metaState.value = metaState.value.copy(
-            aiAgentState = curAi.copy(messages = curAi.messages.filterNot { it.id == messageId })
-        )
-        sendAiAgentMessage(query)
     }
 
     private val inFlightUndoIds = mutableSetOf<String>()
@@ -1800,6 +1849,7 @@ class HisabViewModel(
     }
 
     fun clearAiConversation() {
+        activeAiRequestId++
         aiAgentJob?.cancel()
         metaState.value = metaState.value.copy(aiAgentState = AiAgentSessionState())
     }

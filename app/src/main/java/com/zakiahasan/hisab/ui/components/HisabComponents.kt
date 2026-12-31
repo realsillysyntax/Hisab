@@ -137,6 +137,7 @@ fun HisabText(
     maxLines: Int = Int.MAX_VALUE,
     overflow: TextOverflow = TextOverflow.Clip,
     textAlign: TextAlign? = null,
+    softWrap: Boolean = true,
 ) {
     val fontPair = LocalHisabFontPair.current
     val annotated = remember(text, fontPair) {
@@ -155,6 +156,7 @@ fun HisabText(
         maxLines = maxLines,
         overflow = overflow,
         textAlign = textAlign,
+        softWrap = softWrap,
     )
 }
 

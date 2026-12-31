@@ -452,7 +452,11 @@ class HisabSmartFinanceUpgradeTest {
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("শুভ রাত্রি").assertIsDisplayed()
-        composeRule.onNodeWithTag("home_partial_month_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_partial_month_badge").assertDoesNotExist()
+        composeRule.onNodeWithText(BanglaStrings.partialFirstMonthBadge).assertDoesNotExist()
+        composeRule.onNodeWithTag("home_today_date_badge").assertIsDisplayed()
+        val expectedBanglaDate = FinancialPeriodEngine.formatShortDate(nightMs, isBangla = true, timeZone = dhaka)
+        composeRule.onNodeWithText(expectedBanglaDate, useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag("safe_to_spend_pill").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText(BanglaStrings.basicSafeToSpendLabel).assertIsDisplayed()
