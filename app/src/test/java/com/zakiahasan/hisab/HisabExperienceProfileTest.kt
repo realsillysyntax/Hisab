@@ -8,9 +8,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.runtime.mutableStateOf
 import androidx.test.core.app.ApplicationProvider
 import com.zakiahasan.hisab.core.ExperienceProfile
 import com.zakiahasan.hisab.core.ExperienceProfileCatalog
+import com.zakiahasan.hisab.core.FinancialPeriodEngine
 import com.zakiahasan.hisab.core.HomeQuickActionId
 import com.zakiahasan.hisab.core.HomeWidgetId
 import com.zakiahasan.hisab.core.MoreToolId
@@ -305,7 +309,11 @@ class HisabExperienceProfileTest {
             }
         }
 
-        composeRule.onNodeWithTag("home_hero_profile_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_header_profile_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_hero_profile_badge").assertDoesNotExist()
+        composeRule.onNodeWithText(EnglishStrings.profileStudentTitle, useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("home_today_date_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_partial_month_badge").assertDoesNotExist()
         composeRule.onNodeWithText(EnglishStrings.profileStudentHeroTitle).assertIsDisplayed()
         composeRule.onNodeWithText(EnglishStrings.accountsTitle).assertDoesNotExist()
         composeRule.onNodeWithTag("home_scroll_list")
@@ -352,9 +360,58 @@ class HisabExperienceProfileTest {
             }
         }
 
-        composeRule.onNodeWithTag("home_hero_profile_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_header_profile_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_hero_profile_badge").assertDoesNotExist()
+        composeRule.onNodeWithText(BanglaStrings.profilePersonalTitle, useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("home_today_date_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_partial_month_badge").assertDoesNotExist()
         composeRule.onNodeWithText(BanglaStrings.totalBalance).assertIsDisplayed()
         composeRule.onNodeWithText(BanglaStrings.accountsTitle).assertExists()
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h640dp-xxhdpi")
+    fun headerProfileBadgeUpdatesAcrossModesAndNeverWrapsVerticallyOn320dp() {
+        val activeProfile = mutableStateOf(ExperienceProfile.STUDENT)
+        composeRule.setContent {
+            val state = buildState(activeProfile.value, AppLanguage.EN)
+            HisabTheme(isBangla = false, userReducedMotion = true) {
+                HomeDashboardScreen(
+                    state = state,
+                    onTogglePrivacy = {},
+                    onOpenSettings = {},
+                    onQuickAdd = { _, _, _ -> },
+                    onOpenLedger = {},
+                    onOpenBudgets = {},
+                    onEditTransaction = {},
+                )
+            }
+        }
+
+        val cases = listOf(
+            ExperienceProfile.STUDENT to EnglishStrings.profileStudentTitle,
+            ExperienceProfile.PROFESSIONAL to EnglishStrings.profileProfessionalTitle,
+            ExperienceProfile.PERSONAL to EnglishStrings.profilePersonalTitle,
+        )
+        for ((profile, expectedLabel) in cases) {
+            composeRule.runOnIdle { activeProfile.value = profile }
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("home_hero_profile_badge").assertDoesNotExist()
+            composeRule.onNodeWithTag("home_header_profile_badge").assertIsDisplayed()
+            val badgeTextNode = composeRule.onNodeWithText(expectedLabel, useUnmergedTree = true)
+            badgeTextNode.assertIsDisplayed()
+            val layouts = mutableListOf<TextLayoutResult>()
+            badgeTextNode.fetchSemanticsNode()
+                .config[SemanticsActions.GetTextLayoutResult]
+                .action?.invoke(layouts)
+            assertEquals("Badge should remain single-line for $profile", 1, layouts.firstOrNull()?.lineCount)
+        }
+        val expectedDate = FinancialPeriodEngine.formatShortDate(
+            buildState(ExperienceProfile.PERSONAL, AppLanguage.EN).clockNowMillis,
+            isBangla = false,
+            timeZone = java.util.TimeZone.getDefault(),
+        )
+        composeRule.onNodeWithText(expectedDate, useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test

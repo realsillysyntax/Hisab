@@ -610,4 +610,18 @@ class HisabAiAgentTest {
         composeRule.onNodeWithTag("home_ai_agent_card").assertIsDisplayed()
         composeRule.onNodeWithTag("home_ai_voice_button").assertIsDisplayed()
     }
+
+    @Test
+    fun isAppCheckError_detectsDirectAndNestedAppCheckFailuresOnly() {
+        assertTrue(HisabAiAgent.isAppCheckError(RuntimeException("Firebase App Check token is invalid.")))
+        assertTrue(HisabAiAgent.isAppCheckError(RuntimeException("HTTP 403 appcheck rejected")))
+        assertTrue(
+            HisabAiAgent.isAppCheckError(
+                IllegalStateException("Request failed", RuntimeException("Missing App Check token"))
+            )
+        )
+        assertFalse(HisabAiAgent.isAppCheckError(RuntimeException("Socket timeout")))
+        assertFalse(HisabAiAgent.isAppCheckError(IllegalStateException("Quota exceeded")))
+        assertFalse(HisabAiAgent.isAppCheckError(RuntimeException()))
+    }
 }

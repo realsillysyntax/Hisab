@@ -111,7 +111,9 @@ fun HisabAiAgentScreen(
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         )
     }
-    var lastSpokenMsgId by remember { mutableStateOf<String?>(null) }
+    var lastSpokenMsgId by remember {
+        mutableStateOf(session.messages.lastOrNull { it.role == AiRole.ASSISTANT }?.id)
+    }
 
     val voiceController = remember(context) {
         HisabVoiceController(
@@ -126,13 +128,21 @@ fun HisabAiAgentScreen(
     val voiceState by voiceController.state.collectAsState()
 
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    DisposableEffect(voiceController, lifecycleOwner) {
+    DisposableEffect(voiceController, lifecycleOwner, context) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE ||
-                event == androidx.lifecycle.Lifecycle.Event.ON_STOP
-            ) {
-                voiceController.cancelListening()
-                voiceController.stopSpeaking()
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> {
+                    hasMicPermission = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.RECORD_AUDIO,
+                    ) == PackageManager.PERMISSION_GRANTED
+                }
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE,
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> {
+                    voiceController.cancelListening()
+                    voiceController.stopSpeaking()
+                }
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -148,6 +158,8 @@ fun HisabAiAgentScreen(
         hasMicPermission = granted
         if (granted && voicePanelOpen) {
             voiceController.startListening(lang, aiStrings)
+        } else if (!granted) {
+            voiceController.markError(aiStrings.voicePermissionBody)
         }
     }
 
@@ -197,7 +209,7 @@ fun HisabAiAgentScreen(
         }
     }
 
-    LaunchedEffect(session.messages.size, voicePanelOpen) {
+    LaunchedEffect(session.messages.lastOrNull()?.id, voicePanelOpen) {
         val latest = session.messages.lastOrNull() ?: return@LaunchedEffect
         if (voicePanelOpen && latest.role == AiRole.ASSISTANT && latest.id != lastSpokenMsgId) {
             lastSpokenMsgId = latest.id
@@ -381,7 +393,10 @@ fun HisabAiAgentScreen(
                             ) {
                                 aiStrings.quickPrompts.forEachIndexed { idx, prompt ->
                                     Surface(
-                                        onClick = { onSendMessage(prompt, false) },
+                                        onClick = {
+                                            if (!session.isProcessing) onSendMessage(prompt, false)
+                                        },
+                                        enabled = !session.isProcessing,
                                         shape = RoundedCornerShape(14.dp),
                                         color = extra.surface,
                                         border = BorderStroke(1.dp, extra.border),
@@ -536,9 +551,15 @@ fun HisabAiAgentScreen(
                     )
 
                     Surface(
-                        onClick = { startVoiceCapture() },
+                        onClick = {
+                            if (voiceState.state == VoiceState.LISTENING) {
+                                voiceController.stopListening()
+                            } else {
+                                startVoiceCapture()
+                            }
+                        },
                         shape = CircleShape,
-                        color = extra.primarySoft,
+                        color = if (voiceState.state == VoiceState.LISTENING) extra.expenseSoft else extra.primarySoft,
                         modifier = Modifier
                             .size(48.dp)
                             .testTag("ai_composer_mic_btn"),
@@ -546,8 +567,8 @@ fun HisabAiAgentScreen(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Outlined.Mic,
-                                contentDescription = aiStrings.speakButton,
-                                tint = extra.primary,
+                                contentDescription = if (voiceState.state == VoiceState.LISTENING) aiStrings.voiceTapToStop else aiStrings.speakButton,
+                                tint = if (voiceState.state == VoiceState.LISTENING) extra.expense else extra.primary,
                                 modifier = Modifier.size(22.dp),
                             )
                         }

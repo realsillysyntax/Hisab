@@ -1,11 +1,13 @@
 package com.zakiahasan.hisab
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import com.zakiahasan.hisab.data.local.AccountEntity
 import com.zakiahasan.hisab.data.local.DebtEntity
 import com.zakiahasan.hisab.data.local.RecurringBillEntity
@@ -106,6 +108,7 @@ class HisabDuesAndOnboardingRobolectricTest {
             }
         }
 
+        composeRule.onNodeWithTag("home_scroll_list").performScrollToNode(hasTestTag("home_dues_card"))
         composeRule.onNodeWithTag("home_dues_card").assertIsDisplayed()
         composeRule.onNodeWithText("House Rent").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("home_due_pay_bill_rent").performScrollTo().performClick()

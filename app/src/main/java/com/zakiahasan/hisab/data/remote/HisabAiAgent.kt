@@ -222,11 +222,18 @@ object HisabAiAgent {
         )
     }
 
+    fun isAppCheckError(error: Throwable): Boolean {
+        val msg = error.message.orEmpty().lowercase()
+        val causeMsg = error.cause?.message.orEmpty().lowercase()
+        return "app check" in msg || "appcheck" in msg || "app check" in causeMsg || "appcheck" in causeMsg
+    }
+
     private fun isTransientFailure(e: Exception): Boolean {
+        if (isAppCheckError(e)) return false
         if (e is RequestTimeoutException || e is QuotaExceededException) return true
         if (e is ServerException) {
             val msg = e.message.orEmpty().lowercase()
-            if ("app check" in msg || AGENT_NON_TRANSIENT_HTTP_REGEX.containsMatchIn(msg)) return false
+            if (AGENT_NON_TRANSIENT_HTTP_REGEX.containsMatchIn(msg)) return false
             return AGENT_TRANSIENT_HTTP_REGEX.containsMatchIn(msg) ||
                 AGENT_TRANSIENT_PHRASES.any { it in msg }
         }

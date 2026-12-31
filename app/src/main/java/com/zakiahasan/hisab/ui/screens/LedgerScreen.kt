@@ -149,6 +149,7 @@ fun LedgerScreen(
 
     val filtered = remember(
         state.transactions,
+        catsMap,
         query,
         typeFilter,
         accountFilter,
@@ -159,28 +160,37 @@ fun LedgerScreen(
         curYear,
         curMonth,
     ) {
+        val q = query.trim().lowercase()
+        val hasSelectedDayRange = calendarMode && selectedDay != null
+        val (dayStartMs, dayEndMs) = if (hasSelectedDayRange) {
+            val dayCal = Calendar.getInstance().apply {
+                set(curYear, curMonth, selectedDay!!, 0, 0, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            val start = dayCal.timeInMillis
+            dayCal.add(Calendar.DAY_OF_MONTH, 1)
+            start to dayCal.timeInMillis
+        } else {
+            0L to Long.MAX_VALUE
+        }
         val base = state.transactions.filter { tx ->
             val typeOk = when (typeFilter) {
                 "ALL" -> true
                 "EXPENSE" -> tx.txType == "EXPENSE"
-                "INCOME" -> tx.txType in listOf("INCOME", "REFUND")
-                "TRANSFER" -> tx.txType in listOf("TRANSFER", "CREDIT_CARD_PAYMENT")
+                "INCOME" -> tx.txType == "INCOME" || tx.txType == "REFUND"
+                "TRANSFER" -> tx.txType == "TRANSFER" || tx.txType == "CREDIT_CARD_PAYMENT"
                 else -> true
             }
             val accOk = accountFilter == null || tx.accountId == accountFilter || tx.toAccountId == accountFilter
             val catOk = categoryFilter == null || tx.categoryId == categoryFilter
-            val q = query.trim().lowercase()
-            val cat = catsMap[tx.categoryId]
+            val cat = if (q.isNotEmpty()) catsMap[tx.categoryId] else null
             val qOk = q.isEmpty() ||
                 tx.description.lowercase().contains(q) ||
                 tx.merchant.lowercase().contains(q) ||
                 tx.notes.lowercase().contains(q) ||
                 (cat?.nameEn?.lowercase()?.contains(q) == true) ||
                 (cat?.nameBn?.contains(q) == true)
-            val dateOk = if (calendarMode && selectedDay != null) {
-                val tc = Calendar.getInstance().apply { timeInMillis = tx.txTimestampMillis }
-                tc.get(Calendar.YEAR) == curYear && tc.get(Calendar.MONTH) == curMonth && tc.get(Calendar.DAY_OF_MONTH) == selectedDay
-            } else true
+            val dateOk = !hasSelectedDayRange || tx.txTimestampMillis in dayStartMs until dayEndMs
             typeOk && accOk && catOk && qOk && dateOk
         }
         if (sortHigh) base.sortedByDescending { it.reportingAmountMinor } else base.sortedByDescending { it.txTimestampMillis }
@@ -189,34 +199,52 @@ fun LedgerScreen(
     val hasFilters = query.isNotBlank() || typeFilter != "ALL" || accountFilter != null || categoryFilter != null || selectedDay != null
 
     val filteredIncomeMinor = remember(filtered) {
-        filtered.filter { it.txType in listOf("INCOME", "REFUND") }.sumOf { it.reportingAmountMinor }
+        var total = 0L
+        for (tx in filtered) {
+            if (tx.txType == "INCOME" || tx.txType == "REFUND") total += tx.reportingAmountMinor
+        }
+        total
     }
     val filteredExpenseMinor = remember(filtered) {
-        filtered.filter { it.txType == "EXPENSE" }.sumOf { it.reportingAmountMinor }
+        var total = 0L
+        for (tx in filtered) {
+            if (tx.txType == "EXPENSE") total += tx.reportingAmountMinor
+        }
+        total
     }
 
     val dayGroups = remember(filtered, sortHigh, isBn, bnDigits, s.today, s.yesterday) {
         if (sortHigh) return@remember emptyList<LedgerDayGroup>()
-        val todayStart = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
+        val reusableCal = Calendar.getInstance()
+        reusableCal.set(Calendar.HOUR_OF_DAY, 0)
+        reusableCal.set(Calendar.MINUTE, 0)
+        reusableCal.set(Calendar.SECOND, 0)
+        reusableCal.set(Calendar.MILLISECOND, 0)
+        val todayStart = reusableCal.timeInMillis
         val yesterdayStart = todayStart - 24L * 60 * 60 * 1000
         val fmt = SimpleDateFormat("EEE, dd MMM yyyy", Locale.getDefault())
 
         filtered.groupBy { tx ->
-            val tc = Calendar.getInstance().apply {
-                timeInMillis = tx.txTimestampMillis
-                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-            }
-            tc.timeInMillis
+            reusableCal.timeInMillis = tx.txTimestampMillis
+            reusableCal.set(Calendar.HOUR_OF_DAY, 0)
+            reusableCal.set(Calendar.MINUTE, 0)
+            reusableCal.set(Calendar.SECOND, 0)
+            reusableCal.set(Calendar.MILLISECOND, 0)
+            reusableCal.timeInMillis
         }.entries.sortedByDescending { it.key }.map { (dayKey, list) ->
             val label = when (dayKey) {
                 todayStart -> s.today
                 yesterdayStart -> s.yesterday
                 else -> fmt.format(Date(dayKey)).let { if (bnDigits) MoneyMath.toBanglaDigits(it) else it }
             }
-            val inc = list.filter { it.txType in listOf("INCOME", "REFUND") }.sumOf { it.reportingAmountMinor }
-            val exp = list.filter { it.txType == "EXPENSE" }.sumOf { it.reportingAmountMinor }
+            var inc = 0L
+            var exp = 0L
+            for (tx in list) {
+                when (tx.txType) {
+                    "INCOME", "REFUND" -> inc += tx.reportingAmountMinor
+                    "EXPENSE" -> exp += tx.reportingAmountMinor
+                }
+            }
             LedgerDayGroup(dayKey = dayKey, label = label, netMinor = inc - exp, transactions = list)
         }
     }

@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -138,11 +139,11 @@ fun PinLockScreen(
         }
     }
 
-    val badgePulse = if (reduced) {
-        1f
+    val badgePulseState = if (reduced || !biometricEnabled) {
+        null
     } else {
         val inf = rememberInfiniteTransition(label = "lock_badge_pulse")
-        val p by inf.animateFloat(
+        inf.animateFloat(
             initialValue = 1f,
             targetValue = 1.18f,
             animationSpec = infiniteRepeatable(
@@ -151,7 +152,6 @@ fun PinLockScreen(
             ),
             label = "lock_badge_scale",
         )
-        p
     }
 
     Column(
@@ -168,7 +168,11 @@ fun PinLockScreen(
                     Box(
                         modifier = Modifier
                             .size(72.dp)
-                            .scale(badgePulse)
+                            .graphicsLayer {
+                                val s = badgePulseState?.value ?: 1f
+                                scaleX = s
+                                scaleY = s
+                            }
                             .clip(CircleShape)
                             .border(1.5.dp, extra.primary.copy(alpha = 0.22f), CircleShape),
                     )

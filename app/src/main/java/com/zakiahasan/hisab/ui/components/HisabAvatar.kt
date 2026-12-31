@@ -21,10 +21,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import coil.request.CachePolicy
+import coil.request.ImageRequest
 import com.zakiahasan.hisab.core.ProfilePictureHelper
 import com.zakiahasan.hisab.ui.theme.LocalHisabExtraColors
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +44,7 @@ fun HisabAvatar(
     modifier: Modifier = Modifier,
 ) {
     val extra = LocalHisabExtraColors.current
+    val context = LocalContext.current
     val decodedCustom by produceState<ImageBitmap?>(initialValue = null, key1 = customPhotoDataUri) {
         value = if (customPhotoDataUri.isNullOrBlank()) {
             null
@@ -49,7 +54,22 @@ fun HisabAvatar(
             }
         }
     }
-    var googleLoadFailed by remember(googlePhotoUrl) { mutableStateOf(false) }
+    val normalizedGoogleUrl = remember(googlePhotoUrl) {
+        ProfilePictureHelper.normalizeGooglePhotoUrl(googlePhotoUrl)
+    }
+    var googleLoadFailed by remember(normalizedGoogleUrl) { mutableStateOf(false) }
+    val imageRequest = remember(normalizedGoogleUrl, context) {
+        normalizedGoogleUrl?.let { url ->
+            ImageRequest.Builder(context)
+                .data(url)
+                .crossfade(true)
+                .memoryCachePolicy(CachePolicy.ENABLED)
+                .diskCachePolicy(CachePolicy.ENABLED)
+                .memoryCacheKey(url)
+                .diskCacheKey(url)
+                .build()
+        }
+    }
     val initials = remember(displayName) { ProfilePictureHelper.initialsFor(displayName) }
 
     Surface(
@@ -65,33 +85,37 @@ fun HisabAvatar(
                 .background(extra.primarySoft),
             contentAlignment = Alignment.Center,
         ) {
-            when {
-                decodedCustom != null -> {
-                    Image(
-                        bitmap = decodedCustom!!,
-                        contentDescription = contentDescription,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-                !googlePhotoUrl.isNullOrBlank() && !googleLoadFailed -> {
+            if (decodedCustom != null) {
+                Image(
+                    bitmap = decodedCustom!!,
+                    contentDescription = contentDescription,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("avatar_custom_image"),
+                )
+            } else {
+                // Keep initials visible immediately while remote image loads or if it fails.
+                HisabText(
+                    text = initials,
+                    style = if (size >= 56.dp) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall,
+                    color = extra.primary,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.testTag("avatar_initials"),
+                )
+                if (imageRequest != null && !googleLoadFailed) {
                     AsyncImage(
-                        model = googlePhotoUrl,
+                        model = imageRequest,
                         contentDescription = contentDescription,
                         contentScale = ContentScale.Crop,
                         onError = { googleLoadFailed = true },
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-                else -> {
-                    HisabText(
-                        text = initials,
-                        style = if (size >= 56.dp) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall,
-                        color = extra.primary,
-                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("avatar_google_image"),
                     )
                 }
             }
         }
     }
 }
+

@@ -15,12 +15,16 @@
 .cxx
 local.properties
 .env
+.env.*
+!.env.example
 app/google-services.json
 debug.keystore
+debug.keystore.base64
 *.jks
 *.keystore
 *.apk
 *.aab
+.build-outputs/
 SHA256SUMS.txt
 .android-preview/
 *-debug.log

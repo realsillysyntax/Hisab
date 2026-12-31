@@ -206,6 +206,7 @@ fun OnboardingScreen(
 
     var isSigningIn by remember { mutableStateOf(false) }
     var authError by remember { mutableStateOf<String?>(null) }
+    var googleFinishTriggered by remember { mutableStateOf(false) }
 
     val navigateBack: () -> Unit = {
         currentStep = when (currentStep) {
@@ -485,6 +486,7 @@ fun OnboardingScreen(
                                 onThemeChange = onThemeChange,
                                 onAccountFormChange = { startingAccountForm = it },
                                 onGoogleSignInClick = { startArg ->
+                                    if (isSigningIn || googleFinishTriggered) return@SignInFinishStep
                                     isSigningIn = true
                                     authError = null
                                     HisabAuthManager.launchGoogleSignIn(
@@ -493,6 +495,8 @@ fun OnboardingScreen(
                                         scope = scope,
                                         onAuthSuccess = { user ->
                                             isSigningIn = false
+                                            if (googleFinishTriggered) return@launchGoogleSignIn
+                                            googleFinishTriggered = true
                                             onProfileSelected(selectedProfile)
                                             onGoogleSignedIn(user)
                                             onFinish(false, startArg)
@@ -507,6 +511,7 @@ fun OnboardingScreen(
                                     )
                                 },
                                 onGuestClick = { startArg ->
+                                    if (isSigningIn || googleFinishTriggered) return@SignInFinishStep
                                     onProfileSelected(selectedProfile)
                                     onFinish(true, startArg)
                                 },

@@ -488,13 +488,18 @@ internal fun AiVoiceModePanel(
     val extra = LocalHisabExtraColors.current
     val reduced = LocalReducedMotion.current
     AnimatedVisibility(visible = visible) {
-        val infinite = rememberInfiniteTransition(label = "ai_voice_pulse")
-        val idlePulse by infinite.animateFloat(
-            initialValue = 1f,
-            targetValue = 1.08f,
-            animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
-            label = "ai_voice_ring",
-        )
+        val idlePulse = if (!reduced && voice.state == VoiceState.SPEAKING) {
+            val infinite = rememberInfiniteTransition(label = "ai_voice_pulse")
+            val pulse by infinite.animateFloat(
+                initialValue = 1f,
+                targetValue = 1.08f,
+                animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+                label = "ai_voice_ring",
+            )
+            pulse
+        } else {
+            1f
+        }
         val ringScale = when {
             reduced -> 1f
             voice.state == VoiceState.LISTENING -> 1f + voice.rmsNormalized * 0.25f

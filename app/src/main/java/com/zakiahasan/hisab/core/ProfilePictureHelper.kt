@@ -8,7 +8,10 @@ import android.media.ExifInterface
 import android.net.Uri
 import android.util.Base64
 import android.util.LruCache
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.GoogleAuthProvider
 import java.io.ByteArrayOutputStream
+import java.net.URI
 
 object ProfilePictureHelper {
     const val MAX_AVATAR_BYTES = 60 * 1024 // 60 KB strict Firestore cap
@@ -146,5 +149,68 @@ object ProfilePictureHelper {
             parts.size == 1 -> parts.first().take(2).uppercase()
             else -> "${parts.first().first()}${parts.last().first()}".uppercase()
         }
+    }
+
+    private val GOOGLE_SIZE_SUFFIX_REGEX = Regex("=s(\\d+)(-c)?$")
+
+    /**
+     * Validates a remote profile photo URL (HTTPS with a valid host) and upgrades
+     * undersized Google avatar thumbnails (e.g. `=s96-c`) to crisp `=s256-c`.
+     */
+    fun normalizeGooglePhotoUrl(raw: String?): String? {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isEmpty()) return null
+        val uri = runCatching { URI(trimmed) }.getOrNull() ?: return null
+        val scheme = uri.scheme ?: return null
+        val host = uri.host ?: return null
+        if (!scheme.equals("https", ignoreCase = true) || host.isBlank()) return null
+
+        val isGoogleHost = host.endsWith("googleusercontent.com", ignoreCase = true)
+        if (!isGoogleHost) return trimmed
+
+        val match = GOOGLE_SIZE_SUFFIX_REGEX.find(trimmed) ?: return trimmed
+        val px = match.groupValues[1].toIntOrNull() ?: return trimmed
+        return if (px in 1 until MAX_DIMENSION_PX) {
+            trimmed.replaceRange(match.range, "=s${MAX_DIMENSION_PX}-c")
+        } else {
+            trimmed
+        }
+    }
+
+    /**
+     * Resolves the best available Google profile photo URL in priority order:
+     * fresh Credential Manager photo -> FirebaseUser.photoUrl -> Google providerData -> cached DataStore URL.
+     */
+    fun resolveGooglePhotoUrl(
+        credentialPhotoUrl: String? = null,
+        firebasePhotoUrl: String? = null,
+        providerPhotoUrl: String? = null,
+        cachedPhotoUrl: String? = null,
+    ): String? {
+        return sequenceOf(
+            credentialPhotoUrl,
+            firebasePhotoUrl,
+            providerPhotoUrl,
+            cachedPhotoUrl,
+        )
+            .mapNotNull(::normalizeGooglePhotoUrl)
+            .firstOrNull()
+    }
+
+    fun extractGooglePhotoUrl(
+        user: FirebaseUser?,
+        credentialPhotoUrl: String? = null,
+        cachedPhotoUrl: String? = null,
+    ): String? {
+        val providerPhoto = user?.providerData
+            ?.firstOrNull { it.providerId == GoogleAuthProvider.PROVIDER_ID }
+            ?.photoUrl
+            ?.toString()
+        return resolveGooglePhotoUrl(
+            credentialPhotoUrl = credentialPhotoUrl,
+            firebasePhotoUrl = user?.photoUrl?.toString(),
+            providerPhotoUrl = providerPhoto,
+            cachedPhotoUrl = cachedPhotoUrl,
+        )
     }
 }

@@ -61,6 +61,7 @@ data class UserPreferences(
     val budgetCycleStartDay: Int = 1,
     val displayName: String = "",
     val customAvatarDataUri: String = "",
+    val googlePhotoUrl: String = "",
     val hisabId: String = "",
     val monitoringEnabled: Boolean = false,
     val notifyBillsEnabled: Boolean = true,
@@ -124,6 +125,7 @@ class PreferencesRepository(private val context: Context) {
         val BUDGET_CYCLE_START_DAY = intPreferencesKey("budget_cycle_start_day")
         val DISPLAY_NAME = stringPreferencesKey("display_name")
         val CUSTOM_AVATAR_DATA_URI = stringPreferencesKey("custom_avatar_data_uri")
+        val GOOGLE_PHOTO_URL = stringPreferencesKey("google_photo_url")
         val HISAB_ID = stringPreferencesKey("hisab_id")
         val MONITORING_ENABLED = booleanPreferencesKey("monitoring_enabled")
         val NOTIFY_BILLS = booleanPreferencesKey("notify_bills")
@@ -201,6 +203,7 @@ class PreferencesRepository(private val context: Context) {
             budgetCycleStartDay = FinancialPeriodEngine.sanitizePaydayDay(prefs[Keys.BUDGET_CYCLE_START_DAY] ?: 1),
             displayName = prefs[Keys.DISPLAY_NAME] ?: "",
             customAvatarDataUri = prefs[Keys.CUSTOM_AVATAR_DATA_URI] ?: "",
+            googlePhotoUrl = prefs[Keys.GOOGLE_PHOTO_URL] ?: "",
             hisabId = prefs[Keys.HISAB_ID] ?: "",
             monitoringEnabled = prefs[Keys.MONITORING_ENABLED] ?: false,
             notifyBillsEnabled = prefs[Keys.NOTIFY_BILLS] ?: true,
@@ -563,6 +566,10 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setCustomAvatarDataUri(dataUri: String) {
         context.hisabPrefsStore.edit { it[Keys.CUSTOM_AVATAR_DATA_URI] = dataUri }
+    }
+
+    suspend fun setGooglePhotoUrl(url: String) {
+        context.hisabPrefsStore.edit { it[Keys.GOOGLE_PHOTO_URL] = url.trim() }
     }
 
     suspend fun setHisabId(id: String) {

@@ -341,7 +341,7 @@ private fun HisabRoot(
         ThemeMode.LIGHT -> false
         ThemeMode.SYSTEM -> sysDark
     }
-    SideEffect {
+    LaunchedEffect(effectiveDark) {
         onThemeEdgeToEdge(effectiveDark)
     }
 
@@ -395,6 +395,13 @@ private fun HisabRoot(
                 onAuthSuccess = { user -> vm.onAuthStateChanged(user) },
                 onUnauthenticated = {},
                 scope = scope,
+            )
+        } else {
+            HisabAuthManager.refreshSignedInUserProfile(
+                scope = scope,
+                onRefreshed = { refreshedUser, photoUrl ->
+                    vm.onAuthStateChanged(refreshedUser, photoUrl)
+                },
             )
         }
     }
@@ -464,7 +471,7 @@ private fun HisabRoot(
                         onLanguageChange = vm::setLanguage,
                         onCurrencyChange = vm::setCurrency,
                         onThemeChange = vm::setThemeMode,
-                        onGoogleSignedIn = vm::onAuthStateChanged,
+                        onGoogleSignedIn = { user -> vm.onAuthStateChanged(user) },
                         onProfileSelected = { pendingOnboardingProfile = it },
                         onSaveAnswers = vm::saveOnboardingAnswers,
                         onSaveNotificationPref = vm::saveOnboardingNotificationPref,
