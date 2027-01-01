@@ -116,12 +116,15 @@ object BudgetAiAssistant {
     }
 
     private fun isTransientAiFailure(e: Exception): Boolean {
+        if (HisabAiAgent.isAppCheckError(e)) {
+            return false
+        }
         if (e is RequestTimeoutException || e is QuotaExceededException) {
             return true
         }
         if (e is ServerException) {
             val message = e.message.orEmpty().lowercase()
-            if ("app check" in message || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message)) {
+            if (NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message)) {
                 return false
             }
             return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message) ||
@@ -234,7 +237,16 @@ object BudgetAiAssistant {
         fallbackRisk: ExceedRiskLevel,
         modelUsed: String,
     ): BudgetAiAdvice {
-        val json = JSONObject(jsonString)
+        val cleaned = jsonString.trim()
+            .removePrefix("```json")
+            .removePrefix("```")
+            .removeSuffix("```")
+            .trim()
+        val json = try {
+            JSONObject(cleaned)
+        } catch (e: org.json.JSONException) {
+            throw IllegalStateException("Budget AI returned an unreadable response. Please try again.", e)
+        }
         val recsArray = json.optJSONArray("categoryRecommendations")
         val recs = buildList {
             if (recsArray != null) {

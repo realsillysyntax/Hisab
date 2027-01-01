@@ -71,8 +71,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import com.zakiahasan.hisab.core.ProfilePictureHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -203,9 +209,18 @@ fun TransactionEntrySheet(
     }
 
     val evaluatedMinor = remember(expr) { ExpressionEvaluator.evaluateToMinor(expr) }
+    val sheetContext = LocalContext.current
+    val sheetScope = rememberCoroutineScope()
 
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) attachmentUri = uri.toString()
+        if (uri != null) {
+            sheetScope.launch {
+                val persisted = withContext(Dispatchers.IO) {
+                    ProfilePictureHelper.persistReceiptImage(sheetContext.applicationContext, uri).getOrNull()
+                }
+                attachmentUri = persisted ?: uri.toString()
+            }
+        }
     }
 
     LaunchedEffect(startReceiptPicker) {
@@ -689,7 +704,9 @@ fun TransactionEntrySheet(
                         text = if (attachmentUri != null) s.receiptAttached else s.attachReceipt,
                         icon = Icons.Outlined.Image,
                         onClick = {
-                            photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            runCatching {
+                                photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            }
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )

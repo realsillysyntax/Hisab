@@ -239,7 +239,7 @@ class SocialRepository(private val db: FirebaseFirestore) {
 
         val cleanName = displayName.trim().ifBlank {
             Firebase.auth.currentUser?.displayName?.takeIf { it.isNotBlank() } ?: "Hisab User"
-        }
+        }.take(100)
 
         if (!existingId.isNullOrBlank()) {
             val normalized = HisabIdGenerator.normalize(existingId)
@@ -353,14 +353,18 @@ class SocialRepository(private val db: FirebaseFirestore) {
         require(validation == SocialValidationError.NONE) { validation.name }
 
         val docId = SocialDomainRules.requestDocId(uid, target.uid)
-        db.collection("friendRequests").document(docId).set(
+        val reqRef = db.collection("friendRequests").document(docId)
+        if (outgoingSnap.exists() && outgoingSnap.getString("status") != "PENDING") {
+            reqRef.delete().await()
+        }
+        reqRef.set(
             mapOf(
                 "fromUid" to uid,
-                "fromHisabId" to myProfile.hisabId,
-                "fromName" to myProfile.displayName,
+                "fromHisabId" to myProfile.hisabId.take(12),
+                "fromName" to myProfile.displayName.take(100),
                 "toUid" to target.uid,
-                "toHisabId" to target.hisabId,
-                "toName" to target.displayName,
+                "toHisabId" to target.hisabId.take(12),
+                "toName" to target.displayName.take(100),
                 "status" to "PENDING",
                 "participants" to listOf(uid, target.uid),
                 "createdAt" to FieldValue.serverTimestamp(),
@@ -481,14 +485,19 @@ class SocialRepository(private val db: FirebaseFirestore) {
         require(validation == SocialValidationError.NONE) { "Monitoring request blocked: $validation" }
 
         val reqId = SocialDomainRules.requestDocId(uid, target.uid)
-        db.collection("monitoringRequests").document(reqId).set(
+        val reqRef = db.collection("monitoringRequests").document(reqId)
+        val existingReq = reqRef.get().await()
+        if (existingReq.exists() && existingReq.getString("status") != "PENDING") {
+            reqRef.delete().await()
+        }
+        reqRef.set(
             mapOf(
                 "viewerUid" to uid,
-                "viewerName" to myProfile.displayName,
-                "viewerHisabId" to myProfile.hisabId,
+                "viewerName" to myProfile.displayName.take(100),
+                "viewerHisabId" to myProfile.hisabId.take(12),
                 "ownerUid" to target.uid,
-                "ownerName" to target.displayName,
-                "ownerHisabId" to target.hisabId,
+                "ownerName" to target.displayName.take(100),
+                "ownerHisabId" to target.hisabId.take(12),
                 "requestedScopes" to cleanScopes,
                 "status" to "PENDING",
                 "participants" to listOf(uid, target.uid),
@@ -722,11 +731,12 @@ class SocialRepository(private val db: FirebaseFirestore) {
 
         val ownerLogs = db.collection("monitoringLogs")
             .whereEqualTo("ownerUid", uid)
-            .orderBy("createdAt", Query.Direction.DESCENDING)
-            .limit(30)
+            .limit(100)
             .get()
             .await()
             .toObjects(MonitoringLogDoc::class.java)
+            .sortedByDescending { it.createdAt?.toDate()?.time ?: 0L }
+            .take(30)
 
         SocialUiSnapshot(
             myHisabId = hisabId,
@@ -771,11 +781,11 @@ class SocialRepository(private val db: FirebaseFirestore) {
             mapOf(
                 "ownerUid" to ownerUid,
                 "viewerUid" to viewerUid,
-                "viewerName" to viewerName,
+                "viewerName" to viewerName.take(100),
                 "actorUid" to actorUid,
                 "action" to action,
                 "scopes" to scopes,
-                "note" to note,
+                "note" to note.take(300),
                 "createdAt" to FieldValue.serverTimestamp(),
             )
         ).await()

@@ -87,6 +87,8 @@ class HisabGoogleAuthAndAvatarTest {
             "12500: A non-recoverable sign in failure occurred",
             "10: DEVELOPER_ERROR",
             "Caller not whitelisted to call this API",
+            "Signature mismatch for calling package",
+            "App is misconfigured in developer console",
         ).forEach { errText ->
             val classifiedCancel = HisabAuthManager.classifySignInError(
                 GetCredentialCancellationException(errText),
@@ -161,6 +163,18 @@ class HisabGoogleAuthAndAvatarTest {
         assertEquals(
             "125287866364-dela2h0r515m60huc4s7jbf10lctf486.apps.googleusercontent.com",
             webClientId,
+        )
+        assertEquals(
+            "1:125287866364:android:30b6dc351b099fb6831c79",
+            ctx.getString(R.string.google_app_id),
+        )
+        assertEquals(
+            "gen-lang-client-0028753681",
+            ctx.getString(R.string.project_id),
+        )
+        assertEquals(
+            "ai-studio-android-hisab-2abd49d3-6c2f-4ee8-9743-7fd84e8bdb29",
+            ctx.getString(R.string.firestore_database_id),
         )
     }
 
@@ -313,5 +327,114 @@ class HisabGoogleAuthAndAvatarTest {
         }
         composeRule.onNodeWithTag("avatar_custom_image", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag("avatar_google_image", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun compressUriToDataUriDecodesRealFileAndContentUriWithinSizeLimit() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val sourceBmp = Bitmap.createBitmap(640, 400, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.parseColor("#0F766E"))
+        }
+        val tempFile = java.io.File(ctx.cacheDir, "picker_sample.jpg")
+        java.io.FileOutputStream(tempFile).use { out ->
+            assertTrue(sourceBmp.compress(Bitmap.CompressFormat.JPEG, 92, out))
+        }
+        sourceBmp.recycle()
+
+        try {
+            val fileRes = ProfilePictureHelper.compressUriToDataUri(ctx, android.net.Uri.fromFile(tempFile))
+            assertTrue("Expected file URI compression to succeed, got: ${fileRes.exceptionOrNull()}", fileRes.isSuccess)
+            val fileDataUri = fileRes.getOrThrow()
+            assertTrue(fileDataUri.startsWith("data:image/jpeg;base64,"))
+            val fileBytes = ProfilePictureHelper.estimatedByteSize(fileDataUri)
+            assertTrue("Expected $fileBytes within 1..${ProfilePictureHelper.MAX_AVATAR_BYTES}", fileBytes in 1..ProfilePictureHelper.MAX_AVATAR_BYTES)
+            val decoded = ProfilePictureHelper.decodeDataUriBitmap(fileDataUri)
+            assertNotNull(decoded)
+            assertEquals(decoded!!.width, decoded.height)
+
+            // Also verify content:// URI served through ContentResolver ParcelFileDescriptor
+            val authority = "com.zakiahasan.hisab.testpicker"
+            val testProvider = object : android.content.ContentProvider() {
+                override fun onCreate() = true
+                override fun query(
+                    uri: android.net.Uri,
+                    projection: Array<out String>?,
+                    selection: String?,
+                    selectionArgs: Array<out String>?,
+                    sortOrder: String?,
+                ): android.database.Cursor? = null
+                override fun getType(uri: android.net.Uri) = "image/jpeg"
+                override fun insert(uri: android.net.Uri, values: android.content.ContentValues?) = null
+                override fun delete(uri: android.net.Uri, selection: String?, selectionArgs: Array<out String>?) = 0
+                override fun update(uri: android.net.Uri, values: android.content.ContentValues?, selection: String?, selectionArgs: Array<out String>?) = 0
+                override fun openFile(uri: android.net.Uri, mode: String): android.os.ParcelFileDescriptor =
+                    android.os.ParcelFileDescriptor.open(tempFile, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+            }
+            val providerInfo = android.content.pm.ProviderInfo().apply { this.authority = authority }
+            testProvider.attachInfo(ctx, providerInfo)
+            org.robolectric.shadows.ShadowContentResolver.registerProviderInternal(authority, testProvider)
+            val contentUri = android.net.Uri.parse("content://$authority/media/42")
+            val contentRes = ProfilePictureHelper.compressUriToDataUri(ctx, contentUri)
+            assertTrue("Expected content:// URI compression to succeed, got: ${contentRes.exceptionOrNull()}", contentRes.isSuccess)
+            val contentBytes = ProfilePictureHelper.estimatedByteSize(contentRes.getOrThrow())
+            assertTrue(contentBytes in 1..ProfilePictureHelper.MAX_AVATAR_BYTES)
+        } finally {
+            tempFile.delete()
+        }
+    }
+
+    @Test
+    fun compressUriToDataUriFailsCleanlyForMissingUri() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val missingUri = android.net.Uri.fromFile(java.io.File(ctx.cacheDir, "does_not_exist_12345.jpg"))
+        val res = ProfilePictureHelper.compressUriToDataUri(ctx, missingUri)
+        assertTrue(res.isFailure)
+    }
+
+    @Test
+    fun persistReceiptImageCopiesFileIntoAppPrivateStorage() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val tempFile = java.io.File(ctx.cacheDir, "receipt_sample.jpg")
+        tempFile.writeBytes(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 1, 2, 3, 4))
+        var copiedFile: java.io.File? = null
+        try {
+            val res = ProfilePictureHelper.persistReceiptImage(ctx, android.net.Uri.fromFile(tempFile))
+            assertTrue("Expected receipt copy to succeed, got: ${res.exceptionOrNull()}", res.isSuccess)
+            val persistedUri = android.net.Uri.parse(res.getOrThrow())
+            assertEquals("file", persistedUri.scheme)
+            copiedFile = java.io.File(persistedUri.path!!)
+            assertTrue(copiedFile.exists())
+            assertTrue(copiedFile.parentFile?.name == "receipts")
+            assertEquals(8L, copiedFile.length())
+        } finally {
+            tempFile.delete()
+            copiedFile?.delete()
+        }
+    }
+
+    @Test
+    fun budgetAiParseAdviceJsonStripsCodeFencesAndRejectsCorruptPayload() {
+        val fenced = """
+            ```json
+            {"headline":"On track","patternSummary":"Steady","exceedRiskSummary":"Low","dailyAllowanceNote":"Ok","categoryRecommendations":["Cut tea"],"highSpendAlerts":[],"confidenceExplanation":"Good"}
+            ```
+        """.trimIndent()
+        val parsed = com.zakiahasan.hisab.data.remote.BudgetAiAssistant.parseAdviceJson(
+            jsonString = fenced,
+            fallbackRisk = com.zakiahasan.hisab.core.ExceedRiskLevel.LOW,
+            modelUsed = "gemini-4-hydrogen",
+        )
+        assertEquals("On track", parsed.headline)
+        assertEquals(listOf("Cut tea"), parsed.categoryRecommendations)
+
+        val bad = runCatching {
+            com.zakiahasan.hisab.data.remote.BudgetAiAssistant.parseAdviceJson(
+                jsonString = "not json at all",
+                fallbackRisk = com.zakiahasan.hisab.core.ExceedRiskLevel.LOW,
+                modelUsed = "gemini-4-hydrogen",
+            )
+        }
+        assertTrue(bad.isFailure)
+        assertTrue(bad.exceptionOrNull() is IllegalStateException)
     }
 }

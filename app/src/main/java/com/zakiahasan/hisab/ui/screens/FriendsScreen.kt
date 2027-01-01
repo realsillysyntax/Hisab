@@ -1041,30 +1041,11 @@ private fun FriendsEmptyCard(
 
 @Composable
 private fun UserAvatarCircle(name: String, photoDataUri: String, sizeDp: Int) {
-    val extra = LocalHisabExtraColors.current
-    val initial = name.trim().firstOrNull()?.uppercase() ?: "H"
-    Box(
-        modifier = Modifier
-            .size(sizeDp.dp)
-            .clip(CircleShape)
-            .background(extra.primarySoft)
-            .border(1.dp, extra.primary.copy(alpha = 0.25f), CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (photoDataUri.isNotBlank()) {
-            AsyncImage(
-                model = photoDataUri,
-                contentDescription = name,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            HisabText(
-                text = initial,
-                style = MaterialTheme.typography.titleMedium,
-                color = extra.primary,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-    }
+    com.zakiahasan.hisab.ui.components.HisabAvatar(
+        displayName = name,
+        customPhotoDataUri = photoDataUri.takeIf { it.startsWith("data:image/") },
+        googlePhotoUrl = photoDataUri.takeIf { it.startsWith("https://") || it.startsWith("http://") },
+        size = sizeDp.dp,
+        contentDescription = name,
+    )
 }

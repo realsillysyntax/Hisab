@@ -66,6 +66,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -124,7 +125,7 @@ fun ProfileAndHisabIdCard(
     val clipboard = LocalClipboardManager.current
 
     var isSigningIn by remember { mutableStateOf(false) }
-    var authError by remember { mutableStateOf<String?>(null) }
+    var authError by rememberSaveable { mutableStateOf<String?>(null) }
     var copiedBanner by remember { mutableStateOf(false) }
     var editingName by remember { mutableStateOf(false) }
     var nameDraft by remember(state.effectiveDisplayName) { mutableStateOf(state.effectiveDisplayName) }
@@ -219,7 +220,11 @@ fun ProfileAndHisabIdCard(
                 text = s.changePhotoLabel,
                 icon = Icons.Outlined.PhotoCamera,
                 onClick = {
-                    photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    runCatching {
+                        photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    }.onFailure { err ->
+                        android.util.Log.w("SettingsSocial", "Photo picker unavailable", err)
+                    }
                 },
                 modifier = Modifier
                     .weight(1f)

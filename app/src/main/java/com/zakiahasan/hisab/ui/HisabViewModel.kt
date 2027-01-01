@@ -853,9 +853,10 @@ class HisabViewModel(
     }
 
     fun updateProfilePhoto(context: Context, uri: android.net.Uri) {
-        viewModelScope.launch(Dispatchers.Default) {
+        val appContext = context.applicationContext ?: context
+        viewModelScope.launch(Dispatchers.IO) {
             val s = uiState.value.strings
-            ProfilePictureHelper.compressUriToDataUri(context, uri)
+            ProfilePictureHelper.compressUriToDataUri(appContext, uri)
                 .onSuccess { dataUri ->
                     prefsRepo.setCustomAvatarDataUri(dataUri)
                     if (metaState.value.user != null) {
@@ -870,6 +871,7 @@ class HisabViewModel(
                     metaState.value = metaState.value.copy(statusBanner = s.avatarUpdatedMsg)
                 }
                 .onFailure { err ->
+                    android.util.Log.w("HisabViewModel", "Profile photo update failed for $uri", err)
                     metaState.value = metaState.value.copy(statusBanner = err.localizedMessage ?: s.failedRetryLabel)
                 }
         }

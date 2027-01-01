@@ -105,15 +105,23 @@ object HisabAuthManager {
 
     private fun isOAuthConfigMismatchMessage(raw: String): Boolean =
         raw.contains("28444") ||
+            raw.contains("28442") ||
             raw.contains("12500") ||
             raw.contains("10:") ||
             raw.contains("DEVELOPER_ERROR", ignoreCase = true) ||
+            raw.contains("developer console", ignoreCase = true) ||
+            raw.contains("misconfigured", ignoreCase = true) ||
+            raw.contains("not registered", ignoreCase = true) ||
+            raw.contains("signature", ignoreCase = true) ||
             raw.contains("configuration", ignoreCase = true) ||
             raw.contains("not set up", ignoreCase = true) ||
             raw.contains("whitelisted", ignoreCase = true) ||
             raw.contains("oauth", ignoreCase = true) ||
+            raw.contains("fingerprint", ignoreCase = true) ||
             raw.contains("sha-1", ignoreCase = true) ||
-            raw.contains("sha1", ignoreCase = true)
+            raw.contains("sha1", ignoreCase = true) ||
+            raw.contains("sha-256", ignoreCase = true) ||
+            raw.contains("sha256", ignoreCase = true)
 
     /**
      * Converts Credential Manager and Firebase Auth exceptions into clear, actionable messages

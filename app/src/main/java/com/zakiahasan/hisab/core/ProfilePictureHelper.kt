@@ -1,16 +1,20 @@
 package com.zakiahasan.hisab.core
 
+import android.content.ContentResolver
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
+import android.os.Build
 import android.util.Base64
 import android.util.LruCache
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.net.URI
 
 object ProfilePictureHelper {
@@ -19,16 +23,94 @@ object ProfilePictureHelper {
     private const val DATA_URI_PREFIX = "data:image/jpeg;base64,"
     private val bitmapCache = LruCache<Int, Bitmap>(12)
 
+    private fun openImageInputStream(cr: ContentResolver, uri: Uri): InputStream {
+        cr.openInputStream(uri)?.let { return it }
+        cr.openAssetFileDescriptor(uri, "r")?.let { afd ->
+            runCatching { afd.createInputStream() }.getOrNull()?.let { return it }
+            runCatching { afd.close() }
+        }
+        cr.openTypedAssetFileDescriptor(uri, "image/*", null)?.let { tafd ->
+            runCatching { tafd.createInputStream() }.getOrNull()?.let { return it }
+            runCatching { tafd.close() }
+        }
+        error("Unable to open selected image")
+    }
+
+    const val MAX_RECEIPT_BYTES = 5 * 1024 * 1024 // 5 MB safety cap
+
+    /**
+     * Copies a Photo Picker receipt image into app-private internal storage so the saved
+     * attachment URI remains readable after process death or device reboot.
+     */
+    fun persistReceiptImage(context: Context, uri: Uri): Result<String> = runCatching {
+        val receiptsDir = java.io.File(context.filesDir, "receipts").apply { mkdirs() }
+        val target = java.io.File(receiptsDir, "rcpt_${java.util.UUID.randomUUID().toString().replace("-", "").take(16)}.jpg")
+        try {
+            openImageInputStream(context.contentResolver, uri).use { input ->
+                target.outputStream().use { output ->
+                    val buffer = ByteArray(8 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        total += read
+                        require(total <= MAX_RECEIPT_BYTES) { "Receipt image exceeds 5 MB limit" }
+                        output.write(buffer, 0, read)
+                    }
+                    require(total > 0L) { "Selected receipt image is empty" }
+                }
+            }
+            Uri.fromFile(target).toString()
+        } catch (t: Throwable) {
+            runCatching { target.delete() }
+            throw t
+        }
+    }
+
     /**
      * Reads an image selected via the zero-permission Android Photo Picker [uri],
      * center-crops to a square, scales down safely, and compresses JPEG below [MAX_AVATAR_BYTES].
      */
     fun compressUriToDataUri(context: Context, uri: Uri): Result<String> = runCatching {
         val cr = context.contentResolver
+
+        // Prefer ImageDecoder on API 28+ (handles HEIC/WebP, MIUI picker URIs, and EXIF rotation cleanly),
+        // with automatic fallback to ContentResolver streams + BitmapFactory.
+        val imageDecoderBitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            runCatching {
+                val source = ImageDecoder.createSource(cr, uri)
+                ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    decoder.isMutableRequired = false
+                    val w = info.size.width
+                    val h = info.size.height
+                    if (w > 0 && h > 0) {
+                        var sample = 1
+                        while (w / (sample * 2) >= MAX_DIMENSION_PX && h / (sample * 2) >= MAX_DIMENSION_PX) {
+                            sample *= 2
+                        }
+                        if (sample > 1) {
+                            decoder.setTargetSampleSize(sample)
+                        }
+                    }
+                }
+            }.getOrNull()
+        } else {
+            null
+        }
+
+        if (imageDecoderBitmap != null) {
+            val dataUri = compressBitmapToDataUri(imageDecoderBitmap)
+            if (!imageDecoderBitmap.isRecycled) imageDecoderBitmap.recycle()
+            return@runCatching dataUri
+        }
+
+        // Note: BitmapFactory.decodeStream(..., inJustDecodeBounds = true) always returns null by design
+        // while populating bounds.outWidth / bounds.outHeight. Do NOT treat that null return as stream failure.
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        cr.openInputStream(uri)?.use { stream ->
+        openImageInputStream(cr, uri).use { stream ->
             BitmapFactory.decodeStream(stream, null, bounds)
-        } ?: error("Unable to open selected image")
+        }
 
         val rawW = bounds.outWidth
         val rawH = bounds.outHeight
@@ -40,7 +122,7 @@ object ProfilePictureHelper {
         }
 
         val decodeOpts = BitmapFactory.Options().apply { inSampleSize = inSample }
-        val rawDecoded = cr.openInputStream(uri)?.use { stream ->
+        val rawDecoded = openImageInputStream(cr, uri).use { stream ->
             BitmapFactory.decodeStream(stream, null, decodeOpts)
         } ?: error("Failed to decode selected image")
 

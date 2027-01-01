@@ -122,11 +122,22 @@ jobs:
         shell: bash
         run: chmod +x ./gradlew
 
-      - name: Generate temporary debug keystore
+      - name: Configure debug keystore (secret or temporary)
         shell: bash
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
           set -euo pipefail
-          if [ ! -f debug.keystore ]; then
+          if [ -n "${DEBUG_KEYSTORE_BASE64:-}" ]; then
+            umask 077
+            if ! printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > debug.keystore 2>/dev/null; then
+              rm -f debug.keystore
+              echo "::error::Failed to Base64-decode DEBUG_KEYSTORE_BASE64 into debug.keystore."
+              exit 1
+            fi
+            chmod 600 debug.keystore
+            echo "Decoded stable debug.keystore from DEBUG_KEYSTORE_BASE64 secret."
+          elif [ ! -f debug.keystore ]; then
             keytool -genkeypair \
               -keystore debug.keystore \
               -storetype PKCS12 \
@@ -137,7 +148,7 @@ jobs:
               -keysize 2048 \
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
-            echo "Generated temporary debug.keystore for debugConfig signing."
+            echo "::warning::DEBUG_KEYSTORE_BASE64 secret is not set; generated a temporary debug.keystore. Google Sign-In will fail unless this run's SHA-1 is registered in Firebase Console for com.zakiahasan.hisab."
           else
             echo "Using existing debug.keystore."
           fi
@@ -150,12 +161,13 @@ jobs:
         shell: bash
         run: ./gradlew :app:assembleDebug --no-daemon
 
-      - name: Verify Debug APK exists and application ID
+      - name: Verify Debug APK, application ID, and Google Sign-In SHA-1
         shell: bash
         run: |
           set -euo pipefail
 
           APK_FILE="app/build/outputs/apk/debug/app-debug.apk"
+          CONFIG_FILE="app/google-services.json"
           EXPECTED_APP_ID="com.zakiahasan.hisab"
 
           if [ ! -s "$APK_FILE" ]; then
@@ -165,7 +177,7 @@ jobs:
 
           SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           BUILD_TOOLS="$SDK_ROOT/build-tools/37.0.0"
-          if [ ! -x "$BUILD_TOOLS/aapt2" ]; then
+          if [ ! -x "$BUILD_TOOLS/aapt2" ] || [ ! -x "$BUILD_TOOLS/apksigner" ]; then
             BUILD_TOOLS="$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           fi
 
@@ -183,6 +195,22 @@ jobs:
             exit 1
           fi
 
+          SIG_INFO="$("$BUILD_TOOLS/apksigner" verify --print-certs "$APK_FILE")"
+          CERT_SHA1="$(printf '%s\n' "$SIG_INFO" | grep -m1 "certificate SHA-1 digest:" | awk -F': ' '{print tolower($2)}' | tr -d '[:space:]')"
+          CERT_SHA256="$(printf '%s\n' "$SIG_INFO" | grep -m1 "certificate SHA-256 digest:" | awk -F': ' '{print tolower($2)}' | tr -d '[:space:]')"
+
+          GOOGLE_SIGNIN_STATUS="MISMATCH (add this SHA-1 to Firebase Console or set DEBUG_KEYSTORE_BASE64)"
+          if jq -e --arg pkg "$EXPECTED_APP_ID" --arg sha1 "$CERT_SHA1" '
+            any(
+              .client[]? | select(.client_info.android_client_info.package_name == $pkg) | .oauth_client[]?;
+              .client_type == 1 and ((.android_info.certificate_hash // "") | ascii_downcase) == $sha1
+            )
+          ' "$CONFIG_FILE" >/dev/null 2>&1; then
+            GOOGLE_SIGNIN_STATUS="MATCHED in google-services.json"
+          else
+            echo "::warning::APK SHA-1 ($CERT_SHA1) is NOT registered under '$EXPECTED_APP_ID' in $CONFIG_FILE. Google Sign-In will return cancelled/error on devices until DEBUG_KEYSTORE_BASE64 is configured with a registered keystore."
+          fi
+
           APK_BYTES="$(stat -c%s "$APK_FILE")"
           APK_MIB="$(awk "BEGIN { printf \"%.2f MiB\", $APK_BYTES / 1048576 }")"
           APK_SHA256="$(sha256sum "$APK_FILE" | awk '{print $1}')"
@@ -193,11 +221,14 @@ jobs:
             echo "- **APK Path:** \`$APK_FILE\`"
             echo "- **Application ID:** \`$ACTUAL_APP_ID\`"
             echo "- **Size:** $APK_MIB ($APK_BYTES bytes)"
-            echo "- **SHA-256:** \`$APK_SHA256\`"
+            echo "- **APK SHA-256:** \`$APK_SHA256\`"
+            echo "- **Signer SHA-1:** \`${CERT_SHA1:-unknown}\`"
+            echo "- **Signer SHA-256:** \`${CERT_SHA256:-unknown}\`"
+            echo "- **Google Sign-In SHA-1 Check:** $GOOGLE_SIGNIN_STATUS"
             echo "- **Commit:** \`${GITHUB_SHA}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
-          echo "Verified $APK_FILE has applicationId '$ACTUAL_APP_ID'."
+          echo "Verified $APK_FILE has applicationId '$ACTUAL_APP_ID' (Google Sign-In SHA-1: $GOOGLE_SIGNIN_STATUS)."
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4

@@ -200,11 +200,14 @@ class FriendReminderRepository(private val db: FirebaseFirestore) {
         return try {
             val snap = db.collection("friendReminders")
                 .whereEqualTo("toUid", myUid)
-                .orderBy("createdAtMillis", Query.Direction.DESCENDING)
-                .limit(30)
+                .limit(100)
                 .get()
                 .await()
-            Result.success(snap.toObjects(FriendReminderDoc::class.java))
+            Result.success(
+                snap.toObjects(FriendReminderDoc::class.java)
+                    .sortedByDescending { it.createdAtMillis }
+                    .take(30)
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
